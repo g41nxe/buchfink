@@ -115,9 +115,14 @@ def why_shown(observation: Observation, kinds: Mapping[str, str] | None = None) 
 
     if observation.match_reason is MatchReason.PROFILE_AUTHOR:
         author = (observation.author or "").strip()
-        if not author:
-            return "neu von einer Autor:in, der du folgst"
-        return f"neu von {author}, der du folgst"
+        who = f"{author}, der du folgst" if author else "einer Autor:in, der du folgst"
+        if _is_library(observation.source, kinds):
+            # Neu ist es in der Bibliothek, nicht im Handel: *Eifersucht* stand
+            # seit September bei beam, als die Onleihe es aufnahm und der
+            # Tagesbericht „neu von Jo Nesbø“ meldete (11.12.2026).
+            free = observation.availability is Availability.AVAILABLE
+            return f"von {who} – neu in der Bibliothek" + (", sofort ausleihbar" if free else "")
+        return f"neu von {who}"
 
     category_name = genre_category_name(observation.category)
     library = _is_library(observation.source, kinds)

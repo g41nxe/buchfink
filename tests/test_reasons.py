@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ebook_watchlist.models import MatchReason, Observation
+from ebook_watchlist.models import Availability, MatchReason, Observation
 from ebook_watchlist.reasons import genre_category_name, short_why, why_shown
 
 
@@ -139,3 +139,25 @@ def test_a_library_is_known_by_its_kind_not_its_name(monkeypatch) -> None:
                        availability=Availability.AVAILABLE)
 
     assert reasons.why_shown(fund) == "sofort ausleihbar aus „Zuletzt zurückgegeben“"
+
+
+def test_an_author_find_in_the_library_is_new_there_not_new_in_print() -> None:
+    """*Eifersucht* (Nesbø) stand seit September bei beam; am 11.12.2026 kam es
+    in die Onleihe, und der Tagesbericht sagte „neu von Jo Nesbø“ — als sei
+    es gerade erschienen. Neu ist es in der Bibliothek."""
+    kinds = {"onleihe": "library", "beam": "shop"}
+    free = observation(match_reason=MatchReason.PROFILE_AUTHOR, author="Jo Nesbø",
+                       source="onleihe", availability=Availability.AVAILABLE)
+    lent = observation(match_reason=MatchReason.PROFILE_AUTHOR, author="Jo Nesbø",
+                       source="onleihe")
+
+    assert why_shown(free, kinds) == (
+        "von Jo Nesbø, der du folgst – neu in der Bibliothek, sofort ausleihbar"
+    )
+    assert why_shown(lent, kinds) == "von Jo Nesbø, der du folgst – neu in der Bibliothek"
+
+
+def test_an_author_find_in_a_shop_stays_new_from_the_author() -> None:
+    seen = observation(match_reason=MatchReason.PROFILE_AUTHOR, author="Jo Nesbø")
+
+    assert why_shown(seen, {"beam": "shop"}) == "neu von Jo Nesbø, der du folgst"
