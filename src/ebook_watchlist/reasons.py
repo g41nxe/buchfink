@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-from .models import Availability, MatchReason, Observation
+from .models import Availability, MatchReason, Medium, Observation, Recording
 
 if TYPE_CHECKING:
     from .config import Settings
@@ -75,6 +75,23 @@ def source_kinds(settings: Settings | None = None) -> dict[str, str]:
     return {name: category(settings, name) for name in settings.sources} | {
         k: v for k, v in KINDS.items() if k not in settings.sources
     }
+
+
+_RECORDINGS = {
+    Recording.UNABRIDGED: "Hörbuch, ungekürzt",
+    Recording.ABRIDGED: "Hörbuch, gekürzt",
+    Recording.DRAMA: "Hörspiel",
+}
+
+
+def medium_label(observation: Observation) -> str:
+    """„Buch", „Hörbuch, gekürzt", „Hörspiel" — die Fassung steht immer dabei,
+    auch dass sie unbekannt ist (ADR 46)."""
+    if observation.medium is not Medium.AUDIOBOOK:
+        return "Buch"
+    if observation.recording is None:
+        return "Hörbuch, Fassung unbekannt"
+    return _RECORDINGS[observation.recording]
 
 
 def _is_library(source: str, kinds: Mapping[str, str] | None) -> bool:

@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 
 from . import paths
 from .http import FetchError, HttpClient, NotFound, RateLimited
+from .models import Medium
 
 if TYPE_CHECKING:  # pragma: no cover - nur fuer die Typpruefung
     from collections.abc import Sequence
@@ -178,6 +179,9 @@ def fetch_for_books(store: Store, client: HttpClient, observations: Sequence[Obs
     for observation in observations:
         book_id, url = observation.book_id, observation.cover_url
         if not book_id or not url or (book_id, url) in done:
+            continue
+        # Das Bild eines Hörbuchs ist quadratisch und gehört nicht ans Buch.
+        if observation.medium is Medium.AUDIOBOOK:
             continue
         done.add((book_id, url))
         # Frisch gelesen: ein Bild weiter oben im selben Lauf hat es vielleicht

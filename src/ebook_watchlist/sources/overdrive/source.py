@@ -24,7 +24,7 @@ from ...config import WatchlistEntry
 from ...http import HttpClient, NotFound, RateLimited
 from ...matching import Candidate, Confidence, Query, Resolution, author_matches, match
 from ...models import MatchReason, Observation
-from ..base import LibrarySource, SourceStructureError
+from ..base import LibrarySource, SourceStructureError, is_audiobook_of
 from . import parse
 from . import selectors as sel
 from .parse import Collection
@@ -254,6 +254,24 @@ class OverdriveSource(LibrarySource):
         Das Format bleibt: ein Hoerbuch ist auch in jeder Sprache kein E-Book.
         """
         return self._resolve(entry, any_language=True)
+
+    def find_audiobooks(self, entry: WatchlistEntry) -> list[str]:
+        """In den Lesesprachen nacheinander; die erste mit einem Hörbuch zählt."""
+        for language in self.languages:
+            code = sel.OVERDRIVE_CODES.get(language)
+            if code is None:
+                continue
+            params = dict(sel.AUDIOBOOK_PARAMS, query=self._query_for(entry), language=code,
+                          perPage=str(sel.PER_PAGE))
+            cards = parse.parse_search(self.client.get(self._url(sel.SEARCH_PATH), params=params))
+            found = [
+                sel.TITLE_URL.format(title_id=card.title_id)
+                for card in cards or []
+                if is_audiobook_of(entry, card.title, card.author)
+            ]
+            if found:
+                return found
+        return []
 
     def _resolve(
         self, entry: WatchlistEntry, *, any_language: bool, language: str = "de"

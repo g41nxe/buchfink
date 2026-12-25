@@ -404,6 +404,30 @@ class BookSourceRow(Base):
     details: Mapped[str] = mapped_column(String, default="{}")
 
 
+class AudiobookSearchRow(Base):
+    """Welche Hörbücher eine Quelle zu diesem Buch hat — auch „keine" (ADR 46).
+
+    Neben :class:`BookSourceRow` und nicht darin: das Buch hat bei einer Quelle
+    *eine* Zuordnung, Hörbücher gibt es ungekürzt, gekürzt und als Hörspiel,
+    und alle zählen. ``urls`` ist eine JSON-Liste; danach wird nie gesucht.
+    """
+
+    __tablename__ = "audiobook_search"
+
+    book_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String, primary_key=True)
+    searched_at: Mapped[datetime] = mapped_column(DateTime)
+    urls: Mapped[str] = mapped_column(String, default="[]")
+
+
+@dataclass(frozen=True, slots=True)
+class AudiobookLinks:
+    """Die Antwort einer Quelle auf die Suche nach Hörbüchern."""
+
+    searched_at: datetime
+    urls: tuple[str, ...]
+
+
 class RatingRow(Base):
     """Was ein Mensch von einem Buch hält: die Sterne der Leserin und der
     Durchschnitt fremder Leser:innen (ADR 17, ADR 33).
@@ -948,6 +972,31 @@ def _file_work(
         entry.key = key
 
 
+def _file_audiobook_work(session: Session, isbn: str, book_id: int) -> None:
+    """Ein Hörbuch gehört zum Werk seines Buchs (ADR 46).
+
+    Über den Titel allein fänden sie nicht zusammen: die DNB nennt den
+    Originaltitel oft nur beim Buch, und „(ungekürzt)" steht mit im Titel.
+    """
+    book = session.get(BookRow, book_id)
+    if book is None:
+        return
+    key = (_work_keys(session, [book.isbn]).get(book.isbn) if book.isbn else None) \
+        or work_key(book.author, book.title)
+    if key is None:
+        return
+    entry = session.get(WorkEntryRow, (isbn, "book"))
+    if entry is None:
+        session.add(WorkEntryRow(isbn=isbn, origin="book", key=key))
+    else:
+        entry.key = key
+
+
+#: Wessen Wort gilt, wenn mehrere das Werk einer ISBN nennen: das Buch, dem ein
+#: Hörbuch zugeordnet ist, dann die DNB, dann der eigene Titel.
+_WORK_ORIGINS = {"title": 0, "dnb": 1, "book": 2}
+
+
 def _work_keys(session: Session, isbns: Iterable[str]) -> dict[str, str]:
     """ISBN -> Werk; die DNB geht dem eigenen Titel vor."""
     wanted = {isbn for isbn in isbns if isbn}
@@ -955,12 +1004,13 @@ def _work_keys(session: Session, isbns: Iterable[str]) -> dict[str, str]:
         return {}
     session.flush()
     keys: dict[str, str] = {}
+    rank: dict[str, int] = {}
     for isbn, origin, key in session.execute(
         select(WorkEntryRow.isbn, WorkEntryRow.origin, WorkEntryRow.key)
         .where(WorkEntryRow.isbn.in_(wanted))
     ):
-        if origin == "dnb" or isbn not in keys:
-            keys[isbn] = key
+        if (mine := _WORK_ORIGINS.get(origin, 0)) >= rank.get(isbn, -1):
+            keys[isbn], rank[isbn] = key, mine
     return keys
 
 

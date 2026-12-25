@@ -52,7 +52,7 @@ from .judging.portrait import (
     load_vocabulary,
 )
 from .judging.portrayer import build_portrayer
-from .models import Observation, SourceFailure
+from .models import Medium, Observation, SourceFailure
 from .render import render_html, render_text
 from .seed import sow
 from .sources import build_sources
@@ -596,7 +596,7 @@ def describe_offers(store: Store, settings: Settings, *, budget: int, now: datet
     describe = portray or by_book
     offers = [
         entry for entry in watchlist.entries(store, settings, include_paused=False)
-        if (entry.deal or entry.borrowable) and not entry.described
+        if entry.to_have_now and not entry.described
     ]
     described = 0
     for entry in offers[: min(budget, settings.home_offers)]:
@@ -916,6 +916,9 @@ def _record_foreign_ratings(store: Store, observations: Sequence[Observation]) -
     now = datetime.now()
     for observation in observations:
         if observation.rating is None or not observation.rating_votes:
+            continue
+        # Sterne für ein Hörbuch gelten auch der Stimme (ADR 46).
+        if observation.medium is Medium.AUDIOBOOK:
             continue
         votes = observation.rating_votes
         store.put_rating(

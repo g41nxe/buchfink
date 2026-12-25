@@ -19,6 +19,7 @@ from ..judging.ratings import book_subject, subject_of
 from ..language import is_other_language, language_name
 from ..matching.bundles import looks_like_bundle
 from ..models import Availability, LinkOutcome, Observation
+from ..reasons import medium_label
 from ..relations import (
     DONE_LABELS,
     REMOVED,
@@ -47,6 +48,13 @@ CLOSINGS: tuple[tuple[str, str], ...] = labelled_actions(
 ) + ((REMOVED, REMOVED_ACTION),)
 #: Was eine Zeile abschliessen kann: die zwei Arten und das Entfernen (#72).
 _FINISHING = (str(RelationKind.OWNED), str(RelationKind.DISMISSED), REMOVED)
+
+
+_AVAILABILITY_WORDS = {
+    Availability.AVAILABLE: "ausleihbar",
+    Availability.UNAVAILABLE: "verliehen",
+    Availability.UNKNOWN: "unklar",
+}
 
 
 def _details(row) -> dict:
@@ -169,6 +177,37 @@ def source_groups(sources: Sequence[SourceState]) -> tuple[SourceGroup, ...]:
 
 
 @dataclass(frozen=True, slots=True)
+class AudiobookOffer:
+    """Ein Hörbuch neben dem Buch: welche Fassung, und ob es frei ist (ADR 46)."""
+
+    label: str
+    availability: str
+    free: bool
+    url: str | None
+    #: Bei welcher Bibliothek, für den Hinweis.
+    display: str
+
+
+def audiobook_offers(
+    seen: Sequence[Observation], settings: Settings
+) -> tuple[AudiobookOffer, ...]:
+    """Die freien zuerst; was sich nicht unterscheidet, steht einmal da."""
+    offers = {}
+    for o in sorted(seen, key=lambda o: o.availability is not Availability.AVAILABLE):
+        free = o.availability is Availability.AVAILABLE
+        offer = AudiobookOffer(
+            label=medium_label(o),
+            availability=_AVAILABILITY_WORDS.get(o.availability, "unklar")
+            if o.availability else "unklar",
+            free=free,
+            url=o.url,
+            display=registry.label(settings, o.source),
+        )
+        offers.setdefault((offer.label, offer.availability), offer)
+    return tuple(offers.values())
+
+
+@dataclass(frozen=True, slots=True)
 class Entry:
     """Eine Zeile der Watchlist."""
 
@@ -216,6 +255,14 @@ class Entry:
     #: Der Titel einer anderen Ausgabe desselben Werks, die sie schon hat —
     #: „hast du schon als …" (ADR 36). Abgeschaltet wird nichts.
     owned_as: str | None = None
+    #: Die Hörbücher zu diesem Buch. Sie ändern nichts an Preis und
+    #: Verfügbarkeit des Buchs, sie stehen daneben (ADR 46).
+    audiobooks: tuple[AudiobookOffer, ...] = ()
+
+    @property
+    def to_have_now(self) -> bool:
+        """Schnäppchen, ausleihbar oder als Hörbuch ausleihbar."""
+        return self.deal or self.borrowable or any(a.free for a in self.audiobooks)
 
     @property
     def byline(self) -> str:
@@ -283,11 +330,7 @@ class Entry:
 
     @property
     def availability(self) -> str | None:
-        return {
-            Availability.AVAILABLE: "ausleihbar",
-            Availability.UNAVAILABLE: "verliehen",
-            Availability.UNKNOWN: "unklar",
-        }.get(self._availability)
+        return _AVAILABILITY_WORDS.get(self._availability) if self._availability else None
 
     @property
     def borrowable(self) -> bool:
@@ -505,6 +548,7 @@ def entries(
     ]
     book_ids = [relation.book_id for relation in relations]
     latest = store.latest_by_book(profile_slug, book_ids)
+    audiobooks = store.audiobooks_by_book(profile_slug, book_ids)
     # Drei Abfragen fuer die ganze Liste statt zwei je Zeile: neunzehn
     # Eintraege kosteten so 9 der 25 ms, die diese Funktion braucht.
     books = store.books_by_id(book_ids)
@@ -580,6 +624,7 @@ def entries(
                 described=described,
                 series=named.get(book.isbn or ""),
                 owned_as=owned_as.get(book.isbn or ""),
+                audiobooks=audiobook_offers(audiobooks.get(book.id, ()), settings),
                 # Der Preis der juengsten Quelle, die einen nennt — nicht der
                 # der juengsten Beobachtung: eine Bibliothek nennt keinen, und
                 # seit es zwei gibt, war das oft die neueste.

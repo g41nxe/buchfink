@@ -40,8 +40,8 @@ from ..judging.ratings import (
     book_subject,
     subject_of,
 )
-from ..models import Availability, MatchReason
-from ..reasons import is_library_list, short_why, why_shown
+from ..models import Availability, MatchReason, Medium
+from ..reasons import is_library_list, medium_label, short_why, why_shown
 from ..relations import RELATION_KINDS, RelationKind, labelled_actions
 from ..sources import build_sources, registry
 from ..store import Store
@@ -141,6 +141,8 @@ class Sighting:
     #: ist. Beides lag bisher ungenutzt in der Beobachtung (#34).
     reservation_count: int | None = None
     available_from: str | None = None
+    #: „Hörbuch, gekürzt" — bei einem Buch nichts (ADR 46).
+    audiobook: str | None = None
 
     @property
     def hold(self) -> str | None:
@@ -672,6 +674,10 @@ def _latest_per_source(history: tuple[Sighting, ...]) -> tuple[Sighting, ...]:
     """
     newest: dict[str, Sighting] = {}
     for sighting in history:
+        # Ein Hörbuch ist eine eigene Ausgabe und steht unter „Ausgaben und
+        # Quellen"; die Kachel gilt dem Buch (ADR 46).
+        if sighting.audiobook:
+            continue
         # Nach dem Namen, nicht nach der Beschriftung: zwei Bibliotheken tragen
         # dieselbe, und die eine verschwand still hinter der anderen.
         previous = newest.get(sighting.name)
@@ -730,6 +736,8 @@ def build(store: Store, settings: Settings, book_id: int) -> Page | None:
                 observation.title if observation.title.strip() != book.title.strip() else None
             ),
             deal=is_strong_deal(observation.price_cents, settings),
+            audiobook=medium_label(observation)
+            if observation.medium is Medium.AUDIOBOOK else None,
         )
         for observation in seen
     )

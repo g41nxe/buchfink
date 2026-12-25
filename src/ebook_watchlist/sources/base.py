@@ -20,14 +20,26 @@ from ..config import Settings, WatchlistEntry
 from ..dismissals import Dismissed
 from ..dnb import OriginalTitles
 from ..http import RateLimited
-from ..matching import Confidence, Query, Resolution, by_original_title
-from ..models import Attention, LinkOutcome, Observation
+from ..matching import Candidate, Confidence, Query, Resolution, by_original_title, match
+from ..models import Attention, LinkOutcome, Medium, Observation
 from ..store import Store
+from .recording import plain_title
 
 #: How long a failed resolution is trusted before the Source tries again. Long
 #: enough not to hammer a search endpoint, short enough that a title the library
 #: acquires later is eventually found.
 RESOLUTION_RETRY_AFTER = timedelta(days=7)
+
+#: Für wie viele Bücher eine Quelle je Lauf nach Hörbüchern gefragt wird
+#: (ADR 46). Die ganze Watchlist auf einmal wären bei zwei Bibliotheken rund
+#: neunzig Anfragen; so ist sie nach wenigen Läufen durch.
+AUDIOBOOK_SEARCHES = 15
+#: Wann nach einem gefundenen Hörbuch wieder gesucht wird: vielleicht ist eine
+#: zweite Fassung dazugekommen. Blieb die Suche leer, gilt die Frist des Buchs.
+AUDIOBOOK_REFRESH_AFTER = timedelta(days=30)
+#: Höchstens so viele Fassungen je Buch und Quelle; jede kostet je Lauf eine
+#: Anfrage.
+MAX_RECORDINGS = 4
 
 
 class SourceStructureError(Exception):
@@ -118,6 +130,8 @@ class RunContext:
     #: damit ein spaeterer vollstaendiger Lauf sich verhaelt, als waere dieser
     #: nie gelaufen.
     only_watchlist: bool = False
+    #: Wie viele Hörbuch-Suchen eine Quelle in diesem Lauf schon gestellt hat.
+    audiobook_searches: dict[str, int] = field(default_factory=dict)
 
     def original_title_lookup(self) -> OriginalTitles:
         return self.original_titles or OriginalTitles(self.store)
@@ -338,9 +352,11 @@ class ResolvingSource(Source):
                 continue
             observation = self.check(linked)
             if observation is not None:
-                observations.append(
-                    dataclasses.replace(observation, book_id=context.book_for(entry))
-                )
+                book_id = context.book_for(entry)
+                if observation.medium is Medium.AUDIOBOOK:
+                    context.store.is_no_book(
+                        book_id, self.name, linked.resolved_links[self.name], context.now)
+                observations.append(dataclasses.replace(observation, book_id=book_id))
         return observations
 
     def linked_entry(self, entry: WatchlistEntry, context: RunContext) -> WatchlistEntry | None:
@@ -491,6 +507,18 @@ def sweep_interests(
     return observations
 
 
+def is_audiobook_of(entry: WatchlistEntry, title: str, author: str | None) -> bool:
+    """Ob ein Treffer sicher ein Hörbuch dieses Buchs ist.
+
+    Jeder für sich geprüft: ungekürzt und gekürzt tragen denselben Titel, und
+    nebeneinander wären sie eine Frage. Ohne ISBN, denn ein Hörbuch hat immer
+    eine andere. Was unsicher ist, wird nicht angeboten — ein Buch ohne
+    Hörbuch ist kein Mangel, ein falsches schon (ADR 46).
+    """
+    candidate = Candidate(title=plain_title(title), author=author, payload=title)
+    return match(Query(title=entry.title, author=entry.author), [candidate]).accepted is not None
+
+
 class LibrarySource(ResolvingSource):
     """Reports whether a title can be borrowed right now — and, since #74,
     suggests what can be borrowed: by the reader's authors, on her shelves,
@@ -501,6 +529,66 @@ class LibrarySource(ResolvingSource):
 
     def wants(self, entry: WatchlistEntry) -> bool:
         return entry.check_library
+
+    def find_audiobooks(self, entry: WatchlistEntry) -> list[str] | None:
+        """Die Adressen der Hörbücher zu diesem Titel, jede Fassung für sich.
+
+        ``None`` heißt: diese Quelle kennt keine Hörbücher und wird nicht
+        gefragt. Eine leere Liste ist eine Antwort (ADR 46).
+        """
+        return None
+
+    def watch(
+        self, watchlist: Sequence[WatchlistEntry], context: RunContext
+    ) -> list[Observation]:
+        """Das Buch, und danach seine Hörbücher (ADR 46)."""
+        found = super().watch(watchlist, context)
+        seen = {observation.key for observation in found}
+        for entry in watchlist:
+            if not (entry.active and self.wants(entry)):
+                continue
+            for observation in self._audiobooks(entry, context):
+                if observation.key not in seen:
+                    seen.add(observation.key)
+                    found.append(observation)
+        return found
+
+    def _audiobooks(self, entry: WatchlistEntry, context: RunContext) -> list[Observation]:
+        """Der Stand der bekannten Hörbücher; gesucht wird nur, was fällig ist.
+
+        Ein Hörbuch ist eine Zugabe: scheitert eine Seite, kostet es dieses
+        eine, nicht den Lauf. Eine Drosselung geht durch (ADR 7).
+        """
+        book_id = context.book_for(entry)
+        known = context.store.audiobook_links(book_id, self.name)
+        urls = known.urls if known else ()
+        patience = AUDIOBOOK_REFRESH_AFTER if urls else RESOLUTION_RETRY_AFTER
+        spent = context.audiobook_searches.get(self.name, 0)
+        due = known is None or context.now - known.searched_at >= patience
+        try:
+            if due and spent < AUDIOBOOK_SEARCHES:
+                searched = self.find_audiobooks(entry)
+                if searched is None:
+                    return []
+                context.audiobook_searches[self.name] = spent + 1
+                urls = tuple(searched[:MAX_RECORDINGS])
+                context.store.put_audiobooks(book_id, self.name, urls, context.now)
+            found = [
+                self.check(dataclasses.replace(
+                    entry, resolved_links={**entry.resolved_links, self.name: url}))
+                for url in urls
+            ]
+        except RateLimited:
+            raise
+        except Exception as exc:  # noqa: BLE001 - eine Zugabe, nicht die Bibliothek
+            print(f"{self.name}: Hörbuch zu {entry.title}: {type(exc).__name__}: {exc} "
+                  "— übersprungen", file=sys.stderr)
+            return []
+        return [
+            dataclasses.replace(observation, book_id=book_id)
+            for observation in found
+            if observation is not None and observation.medium is Medium.AUDIOBOOK
+        ]
 
     def by_author(self, author: str) -> list[Observation]:
         """What this library can lend right now by one Reference Author."""

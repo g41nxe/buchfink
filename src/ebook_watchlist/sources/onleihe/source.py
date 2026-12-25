@@ -14,7 +14,7 @@ from ...config import WatchlistEntry
 from ...http import HttpClient, NotFound, RateLimited
 from ...matching import Candidate, Confidence, Query, Resolution, match
 from ...models import MatchReason, Observation
-from ..base import Item, LibrarySource, SourceStructureError
+from ..base import Item, LibrarySource, SourceStructureError, is_audiobook_of
 from . import parse
 from . import selectors as sel
 from .parse import OnleiheList
@@ -248,6 +248,16 @@ class OnleiheSource(LibrarySource):
                 return resolution
 
         return match(query, seen)
+
+    def find_audiobooks(self, entry: WatchlistEntry) -> list[str]:
+        """Aus der gewöhnlichen Suche: sie zeigt alle Medien nebeneinander."""
+        cards = parse.parse_search_results(
+            self._search_page(self._query_for(entry), 0), self.base)
+        return [
+            card.url
+            for card in cards or []
+            if card.medium in sel.AUDIO_ICONS and is_audiobook_of(entry, card.title, card.author)
+        ]
 
     def item(self, source_item_id: str) -> Item | None:
         """Die Detailseite hinter einer Kennung — fuer Klappentext und Leseprobe (#17)."""

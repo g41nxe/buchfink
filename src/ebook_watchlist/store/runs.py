@@ -10,7 +10,7 @@ from sqlalchemy import (
 )
 
 from ..catalog.series import series_from_title
-from ..models import Observation
+from ..models import Medium, Observation
 from .core import StoreCore
 from .rows import (
     ENTRY_TRIGGER,
@@ -20,6 +20,7 @@ from .rows import (
     SourceRow,
     StateRow,
     WorkEntryRow,
+    _file_audiobook_work,
     _file_bisac,
     _file_series,
     _file_work,
@@ -236,7 +237,10 @@ class RunsMixin(StoreCore):
         """
         found: dict[int, str] = {}
         for observation in observations:
-            if observation.book_id and observation.blurb:
+            # Der Text eines Hörbuchs nennt Sprecher:in und Spieldauer — er
+            # gehört nicht ans Buch (ADR 46).
+            if (observation.book_id and observation.blurb
+                    and observation.medium is not Medium.AUDIOBOOK):
                 before = found.get(observation.book_id, "")
                 if len(observation.blurb) > len(before):
                     found[observation.book_id] = observation.blurb
@@ -309,6 +313,8 @@ class RunsMixin(StoreCore):
                                      witness[1], "title")
                 if obs.isbn and session.get(WorkEntryRow, (obs.isbn, "title")) is None:
                     _file_work(session, obs.isbn, obs.author, obs.title, "title")
+                if obs.isbn and obs.book_id and obs.medium is Medium.AUDIOBOOK:
+                    _file_audiobook_work(session, obs.isbn, obs.book_id)
                 if obs.isbn and obs.bisac:
                     _file_bisac(session, obs.isbn, obs.source, obs.bisac)
             session.commit()

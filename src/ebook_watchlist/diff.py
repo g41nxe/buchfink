@@ -14,7 +14,7 @@ from .catalog.bundle_deal import BundleAdvantage
 from .config import Settings
 from .deals import is_strong_deal
 from .junk import is_junk
-from .models import Availability, Delta, DeltaKind, MatchReason, Observation
+from .models import Availability, Delta, DeltaKind, MatchReason, Medium, Observation
 
 #: Kinds worth waking the reader for. Everything else is recorded but silent
 #: (ADR 9 §6b: a title going *away* is not news).
@@ -66,7 +66,10 @@ def worth_announcing(
     found at 14,99 € waits quietly and speaks up the day it drops.
     """
     if observation.match_reason is MatchReason.WATCHLIST:
-        return True
+        # Ein verliehenes Hörbuch ist keine Nachricht: danach hat niemand
+        # gefragt, und der erste Lauf brächte Dutzende (ADR 46).
+        return (observation.medium is not Medium.AUDIOBOOK
+                or observation.availability is Availability.AVAILABLE)
     if is_junk(observation):
         return False
     # Ausleihbar schlaegt jeden Preis: was die Bibliothek hergibt, kostet

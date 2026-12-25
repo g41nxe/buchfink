@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 
 from sqlalchemy import (
@@ -11,9 +12,10 @@ from sqlalchemy import (
     select,
 )
 
-from ..models import MatchReason, Observation
+from ..models import MatchReason, Medium, Observation
 from .core import StoreCore
 from .rows import (
+    AudiobookSearchRow,
     BookSourceRow,
     ObservationRow,
     _to_observation,
@@ -79,6 +81,9 @@ class ObservationsMixin(StoreCore):
             .where(
                 ObservationRow.profile_slug == profile_slug,
                 ObservationRow.book_id.in_(wanted),
+                # Hörbücher stehen für sich (:meth:`audiobooks_by_book`): ein
+                # ausleihbares Hörbuch macht das Buch nicht ausleihbar (ADR 46).
+                ObservationRow.medium.is_distinct_from(str(Medium.AUDIOBOOK)),
             )
             # Je Buch **und Quelle**, nicht je Buch: eine einzige Beobachtung je
             # Buch war die der zuletzt eingefuegten Quelle, also eine Frage der
@@ -95,6 +100,45 @@ class ObservationsMixin(StoreCore):
             )
             for row in session.scalars(stmt):
                 if row.book_id is not None:
+                    found.setdefault(row.book_id, []).append(_to_observation(row))
+        return found
+
+    def audiobooks_by_book(
+        self, profile_slug: str, book_ids: Iterable[int]
+    ) -> dict[int, list[Observation]]:
+        """Der letzte Stand jedes Hörbuchs, das einem Buch zugeordnet ist.
+
+        Je Nummer eine Zeile, nicht je Quelle: ungekürzt, gekürzt und Hörspiel
+        sind verschiedene Angebote (ADR 46). Was nicht mehr zugeordnet ist,
+        fehlt.
+        """
+        wanted = set(book_ids)
+        if not wanted:
+            return {}
+        with self.session() as session:
+            linked = {
+                (row.book_id, row.source): set(json.loads(row.urls))
+                for row in session.scalars(
+                    select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(wanted)))
+            }
+            latest_ids = (
+                select(func.max(ObservationRow.id))
+                .where(
+                    ObservationRow.profile_slug == profile_slug,
+                    ObservationRow.book_id.in_(wanted),
+                    ObservationRow.medium == str(Medium.AUDIOBOOK),
+                )
+                .group_by(ObservationRow.book_id, ObservationRow.source,
+                          ObservationRow.source_item_id)
+            )
+            found: dict[int, list[Observation]] = {}
+            for row in session.scalars(
+                select(ObservationRow).where(ObservationRow.id.in_(latest_ids))
+                .order_by(ObservationRow.id)
+            ):
+                if row.book_id is not None and row.url in linked.get(
+                    (row.book_id, row.source), ()
+                ):
                     found.setdefault(row.book_id, []).append(_to_observation(row))
         return found
 

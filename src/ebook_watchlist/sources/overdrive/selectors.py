@@ -68,6 +68,8 @@ SEARCH_PARAMS: dict[str, str] = {
 
 #: ``type.id`` eines Hörbuchs (ADR 46).
 AUDIOBOOK_TYPE = "audiobook"
+#: Statt :data:`SEARCH_PARAMS`, wenn nach Hörbüchern gesucht wird.
+AUDIOBOOK_PARAMS: dict[str, str] = {"mediaTypes": AUDIOBOOK_TYPE}
 
 #: Die Sprache einer Karte (``languages[].id``) in den Codes der DNB (ISO
 #: 639-2/B), damit eine Sprache ueberall gleich heisst. Was hier fehlt,

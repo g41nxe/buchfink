@@ -81,7 +81,13 @@ WATCHLIST: tuple[Order, ...] = (
         "offene zuerst, dann A–Z",
         lambda entry: (not entry.needs_attention, _title(entry)),
     ),
-    Order("free", "ausleihbar zuerst", lambda entry: (not entry.borrowable, _title(entry))),
+    # Das Buch vor dem Hörbuch, beides vor dem Rest (ADR 46).
+    Order(
+        "free",
+        "ausleihbar zuerst",
+        lambda entry: (
+            not entry.borrowable, not any(a.free for a in entry.audiobooks), _title(entry)),
+    ),
     Order("price", "günstigste zuerst", _by_price),
     Order(
         "new",

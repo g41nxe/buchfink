@@ -14,8 +14,8 @@ from .config import Settings
 from .deals import deal_flags
 from .judging.judge import Verdict
 from .junk import SHORT_STORY_PAGES
-from .models import Attention, Delta, DeltaKind, MatchReason, SourceFailure
-from .reasons import why_shown
+from .models import Attention, Delta, DeltaKind, MatchReason, Medium, SourceFailure
+from .reasons import medium_label, why_shown
 
 SECTION_LIBRARY = "Bibliothek"
 SECTION_PRICES = "Watchlist — Preise"
@@ -169,8 +169,14 @@ def _entry_for(
 ) -> tuple[str, DigestEntry]:
     current, previous = delta.current, delta.previous
 
-    if delta.kind is DeltaKind.BECAME_AVAILABLE:
+    # Ein Hörbuch von der Watchlist wird nur gemeldet, wenn es frei ist; ob zum
+    # ersten Mal gesehen oder zurückgekommen, ist dieselbe Nachricht (ADR 46).
+    audiobook = (current.medium is Medium.AUDIOBOOK
+                 and current.match_reason is MatchReason.WATCHLIST)
+    if delta.kind is DeltaKind.BECAME_AVAILABLE or audiobook:
         detail = "jetzt verfügbar"
+        if audiobook:
+            detail = f"{medium_label(current)}: {detail}"
         if previous and previous.reservation_count:
             detail += f" (zuvor {previous.reservation_count} Vormerkungen)"
         return SECTION_LIBRARY, DigestEntry(

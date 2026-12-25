@@ -10,7 +10,9 @@
 <li class="py-3 first:pt-0">
   <p class="mb-2 text-sm">
     <span class="font-serif {{ 'font-semibold' if e.named }}">{{ e.title }}</span>
-    <span class="text-soft">· ISBN <span class="tabular-nums">{{ e.isbn }}</span>
+    <span class="text-soft">
+      {%- if editions.mixed %} · <span class="text-ink">{{ e.medium }}</span>{% endif %}
+      {%- if e.isbn %} · ISBN <span class="tabular-nums">{{ e.isbn }}</span>{% endif %}
       {%- if e.language %} · {{ e.language }}{% endif %}
       {%- if e.named %} · diese Ausgabe{% endif %}</span>
   </p>

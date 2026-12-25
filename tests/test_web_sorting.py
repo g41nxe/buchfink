@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +24,7 @@ class Row:
     title: str
     needs_attention: bool = False
     borrowable: bool = False
+    audiobooks: tuple = ()
     price_cents: int | None = None
     added_at: datetime | None = None
     observed_at: datetime | None = None
@@ -129,6 +131,14 @@ def test_a_title_without_a_price_goes_last_not_first():
     """
     rows = [Row("Ohne"), Row("Mit", price_cents=499)]
     assert names(sorting.WATCHLIST, rows, "price") == ["Mit", "Ohne"]
+
+
+def test_a_free_audiobook_comes_after_free_books_and_before_the_rest():
+    """Wer „ausleihbar zuerst“ wählt, will wissen, was jetzt geht (ADR 46)."""
+    rows = [Row("A verliehen"), Row("B Hörbuch frei", audiobooks=(SimpleNamespace(free=True),)),
+            Row("C frei", borrowable=True)]
+
+    assert names(sorting.WATCHLIST, rows, "free") == ["C frei", "B Hörbuch frei", "A verliehen"]
 
 
 def test_borrowable_titles_come_first():

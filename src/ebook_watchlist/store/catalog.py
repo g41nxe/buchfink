@@ -33,6 +33,8 @@ from .rows import (
     DNB_READING,
     READER_ORIGIN,
     SERIES_ORIGINS,
+    AudiobookLinks,
+    AudiobookSearchRow,
     BisacEntryRow,
     BookRelationRow,
     BookRow,
@@ -1131,6 +1133,9 @@ class CatalogMixin(ObservationsMixin):
             session.execute(
                 delete(BookSourceRow).where(BookSourceRow.book_id == book_id)
             )
+            session.execute(
+                delete(AudiobookSearchRow).where(AudiobookSearchRow.book_id == book_id)
+            )
             session.commit()
             return True
 
@@ -1147,6 +1152,36 @@ class CatalogMixin(ObservationsMixin):
             if row is not None:
                 session.expunge(row)
             return row
+
+    def audiobook_links(self, book_id: int, source: str) -> AudiobookLinks | None:
+        """Die Hörbücher dieser Quelle zu dem Buch; ``None``, wenn nie gesucht."""
+        with self.session() as session:
+            row = session.get(AudiobookSearchRow, (book_id, source))
+            return AudiobookLinks(row.searched_at, tuple(json.loads(row.urls))) if row else None
+
+    def put_audiobooks(
+        self, book_id: int, source: str, urls: Iterable[str], now: datetime
+    ) -> None:
+        """Was die Suche ergab, auch wenn es nichts war (ADR 46)."""
+        with self.session() as session:
+            row = session.get(AudiobookSearchRow, (book_id, source))
+            if row is None:
+                row = AudiobookSearchRow(book_id=book_id, source=source)
+                session.add(row)
+            row.searched_at = now
+            row.urls = json.dumps(list(dict.fromkeys(urls)))
+            session.commit()
+
+    def is_no_book(self, book_id: int, source: str, url: str, now: datetime) -> None:
+        """Was als Buch zugeordnet war, ist ein Hörbuch: es wandert hinüber, und
+        das Buch wird beim nächsten Mal neu gesucht (*Koma*, ADR 46)."""
+        known = self.audiobook_links(book_id, source)
+        self.put_audiobooks(book_id, source, (*(known.urls if known else ()), url),
+                            known.searched_at if known else now)
+        with self.session() as session:
+            session.execute(delete(BookSourceRow).where(
+                BookSourceRow.book_id == book_id, BookSourceRow.source == source))
+            session.commit()
 
     def books_by_id(self, book_ids: Iterable[int]) -> dict[int, BookRow]:
         """Mehrere Buecher auf einmal — eine Abfrage statt einer je Zeile.

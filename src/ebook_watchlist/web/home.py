@@ -87,7 +87,7 @@ class HomeView:
 
 def build(store: Store, settings: Settings, *, now: datetime) -> HomeView:
     entries = watchlist.entries(store, settings, include_paused=False)
-    offers = [entry for entry in entries if entry.deal or entry.borrowable]
+    offers = [entry for entry in entries if entry.to_have_now]
     # Preis nur beim Schnäppchen ein Kriterium: ein ausleihbarer Titel ohne
     # Shop-Preis darf nicht zwischen zwei Preisen einsortiert werden.
     offers.sort(
