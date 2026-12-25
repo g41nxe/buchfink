@@ -466,7 +466,7 @@ def test_the_head_carries_price_and_availability(client: TestClient, db: Store) 
 
     head = body[: body.find("Bewertung")]
     assert "2,99" in head
-    assert "tile-image" in head
+    assert 'data-medium="Buch"' in head
 
 
 def test_the_blurb_lives_on_the_book_not_in_every_observation(db: Store) -> None:
@@ -763,6 +763,8 @@ def test_a_category_without_a_find_has_no_best(db: Store) -> None:
 
     assert library.best is None
     assert len(library.sources) == 2
+    assert library.found == ()
+    assert library.missing == (("nicht im Katalog", "Onleihe, OverDrive"),)
 
 
 # --- die Quellen, eine Zeile je Quelle (#34) --------------------------------

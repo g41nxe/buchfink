@@ -305,6 +305,36 @@ def test_the_work_page_names_book_and_audiobook(client: TestClient, db: Store) -
         assert "9783843706278" in body and "9783844908190" in body
 
 
+def test_the_head_has_one_card_per_medium(client: TestClient, db: Store) -> None:
+    """Was es ist, trägt die Karte; wo es das gibt, die Zeile darin."""
+    book_id = koma(db, audio(recording=Recording.ABRIDGED))
+    db.put_book_source(book_id, "onleihe", outcome="linked", url="https://b",
+                       resolved_at=NOW, reason="")
+
+    head = client.get("/work/9783843706278").text.split("data-editions", 1)[0]
+    book, audiobook = head.split('data-medium="Buch"', 1)[1].split('data-medium="Hörbuch"', 1)
+
+    assert "gekürzt" not in book
+    assert "gekürzt" in audiobook and "ausleihbar" in audiobook
+
+
+def test_without_an_audiobook_the_head_has_one_card(client: TestClient, db: Store) -> None:
+    koma(db)
+
+    assert 'data-medium="Hörbuch"' not in client.get("/work/9783843706278").text
+
+
+def test_both_libraries_with_the_same_recording_are_kept(db: Store) -> None:
+    book_id = koma(db, audio())
+    twin = audio(source="overdrive", source_item_id="o1", url="https://od.invalid/1")
+    slug = load_settings().slug
+    db.append(db.start_run(slug, "cli", NOW), slug,
+              [replace(twin, book_id=book_id, observed_at=NOW)], NOW)
+    db.put_audiobooks(book_id, "overdrive", ["https://od.invalid/1"], NOW)
+
+    assert len({o.display for o in row(db).audiobooks}) == 2
+
+
 def test_an_audiobook_belongs_to_the_work_of_its_book(db: Store) -> None:
     """Die DNB nennt den Originaltitel beim Buch, beim Hörbuch nicht. Über den
     Titel allein wären es zwei Werke mit zwei Seiten."""

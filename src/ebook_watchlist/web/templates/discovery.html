@@ -4,7 +4,7 @@
 {% from "_section.html" import section %}
 {% from "_blurb.html" import blurb %}
 {% from "_book_header.html" import header %}
-{% from "_source_tile.html" import tile %}
+{% from "_medium_card.html" import medium_card, way %}
 {% from "_observations.html" import observations %}
 {% from "_judgement_row.html" import judgement_row %}
 {% from "_state_button.html" import state_button %}
@@ -30,18 +30,13 @@
 {% endif %}
 {% endset %}
 
-{# Eine Kachel, nicht zwei: ein Fund kennt nur die Quelle, die ihn gefunden
-   hat. Ein Buch hat sie fuer beide. #}
+{# Eine Zeile: ein Fund kennt nur die Quelle, die ihn gefunden hat. #}
 {% set tiles %}
-{{ tile(
-     page.source_label,
-     library=page.source_category == "library",
-     url=page.url,
-     price=page.price,
-     availability=page.availability,
-     deal=page.deal,
-     when=page.last_seen,
-     pill=origin_pill) }}
+{% call medium_card() %}
+{{ way(page.source_label, page.price or page.availability or "—",
+       library=page.source_category == "library", url=page.url,
+       free=page.availability == "ausleihbar", deal=page.deal, when=page.last_seen) }}
+{% endcall %}
 {% endset %}
 
 {{ header(
@@ -50,6 +45,7 @@
      series=page.series,
      cover_file=page.cover_file,
      deal=page.deal,
+     pill=origin_pill.strip(),
      tiles=tiles,
      run_in_progress=run_in_progress,
      series_view=page.series_view,

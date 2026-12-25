@@ -40,22 +40,11 @@
     {% endset %}
 
     {% set under_author %}
-    {{ source_icons(entry.source_groups, unresolved=entry.unresolved) }}
-    {# Das Hörbuch neben dem Buch (ADR 46): Zeichen und Worte, denn Preis und
-       „verliehen“ rechts gelten dem Buch. Zwei genügen, der Rest steht auf
-       der Buchseite. #}
-    {% for offer in entry.audiobooks[:2] %}
-    <a {% if offer.url %}href="{{ offer.url }}" target="_blank" rel="noopener"{% endif %}
-       title="{{ offer.display }}: {{ offer.label }}, {{ offer.availability }}" data-audiobook
-       class="flex basis-full items-center gap-1 text-xs hover:opacity-70
-              {{ 'text-accent' if offer.free else 'text-soft' }}">
-      <svg class="i shrink-0"><use href="#ic-audio"/></svg>
-      <span>{{ offer.label }} · {{ offer.availability }}</span></a>
-    {% endfor %}
-    {% if entry.audiobooks | length > 2 %}
-    <a href="/book/{{ entry.book_id }}" class="basis-full text-xs text-soft hover:text-ink"
-       >{{ entry.audiobooks | length - 2 }} weitere Fassung{{ "en" if entry.audiobooks | length > 3 }}</a>
-    {% endif %}
+    {# Das Hörbuch steht als zweite Gruppe daneben (ADR 46). Preis und
+       „verliehen“ rechts gelten dem Buch; ist das Hörbuch frei, sagt es seine
+       Gruppe selbst. #}
+    {{ source_icons(entry.source_groups, unresolved=entry.unresolved,
+                    audiobooks=entry.audiobooks) }}
     {# Dasselbe Werk in einer anderen Ausgabe (ADR 36): ein Hinweis, kein
        Abschalten — zwei Sprachen zu wollen ist eine Absicht. #}
     {% if entry.owned_as %}

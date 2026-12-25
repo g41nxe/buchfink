@@ -116,7 +116,7 @@ class SourceGroup:
     """Alle Quellen einer Art, als *ein* Zeichen in der Zeile (#35).
 
     In einer Liste zaehlt: kann ich es leihen, und ist es billig. Das
-    beantwortet die Farbe; die Zahl sagt, wie viele Quellen nachgesehen haben.
+    beantwortet die Farbe; die Zahl sagt, wie viele Quellen es fuehren.
     Ein Zeichen je Quelle waere bei acht Quellen kein Ueberblick mehr, sondern
     ein Muster — und welche Bibliothek welches Zeichen ist, sieht man ohnehin
     nicht. Welche es genau war, steht auf der Buchseite (#34).
@@ -135,7 +135,7 @@ class SourceGroup:
 
     @property
     def count(self) -> int:
-        return len(self.sources)
+        return sum(state.is_found for state in self.sources)
 
     @property
     def found(self) -> bool:
@@ -187,11 +187,16 @@ class AudiobookOffer:
     #: Bei welcher Bibliothek, für den Hinweis.
     display: str
 
+    @property
+    def recording(self) -> str:
+        """Nur die Fassung, wo „Hörbuch" schon darüber steht."""
+        return self.label.removeprefix("Hörbuch, ")
+
 
 def audiobook_offers(
     seen: Sequence[Observation], settings: Settings
 ) -> tuple[AudiobookOffer, ...]:
-    """Die freien zuerst; was sich nicht unterscheidet, steht einmal da."""
+    """Die freien zuerst; was sich nicht unterscheidet, steht je Quelle einmal da."""
     offers = {}
     for o in sorted(seen, key=lambda o: o.availability is not Availability.AVAILABLE):
         free = o.availability is Availability.AVAILABLE
@@ -203,7 +208,7 @@ def audiobook_offers(
             url=o.url,
             display=registry.label(settings, o.source),
         )
-        offers.setdefault((offer.label, offer.availability), offer)
+        offers.setdefault((offer.display, offer.label, offer.availability), offer)
     return tuple(offers.values())
 
 

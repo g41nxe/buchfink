@@ -79,13 +79,12 @@
   {# Auf dem Telefon ueber beide Spalten: neben dem Cover blieben einer Kachel
      215 Pixel, und der Preis stuende in einem Kasten voller Luft. #}
   <div class="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:self-start">
-    {# Ein Raster statt eines Flex-Umbruchs: bricht die Reihe um, sitzt die
-       Kachel darunter in derselben Spalte und ist genauso breit wie die
-       darueber. Seit #33 sind es hoechstens zwei — eine Kachel je Quellenart
-       —, und auf dem Telefon stehen sie untereinander. #}
+    {# Zwei gleiche Spalten, je Medium eine Karte (ADR 46). Gibt es nur das
+       Buch, bleibt die zweite leer: über die ganze Breite stünde der Preis
+       weit weg von seiner Quelle. Auf dem Telefon untereinander. #}
     {% if tiles %}
     <div class="grid grid-cols-1 items-start gap-3
-                sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">{{ tiles }}</div>
+                sm:grid-cols-2">{{ tiles }}</div>
     {% endif %}
 
     {# Warum dieses Buch ueberhaupt hereinkam. Ein Watchlist-Titel bekommt

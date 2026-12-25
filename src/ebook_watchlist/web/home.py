@@ -29,7 +29,7 @@ ARGUMENTS: tuple[tuple[str, str, str], ...] = (
         "Ein Sprachmodell liest jeden Fund und schreibt in einem Satz, ob er zu dir passt.",
     ),
     (
-        "ic-lib",
+        "ic-search",
         "Zwei Quellen, eine Zeile",
         "Bibliothek und Shop für jeden Titel gleichzeitig — Preis hier, Verfügbarkeit dort.",
     ),

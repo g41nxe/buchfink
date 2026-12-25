@@ -64,6 +64,21 @@ Watchlist noch zum Stapel.
   *Mag ich* bleiben unberührt.
 - Ohne Entscheidung bleibt ein Eintrag, solange er ausleihbar ist.
 
+### Zeichen: erst was, dann wo
+
+Haus und Tasche sagen, wo es etwas gibt; der Kopfhörer sagt, was es ist. In
+einer Reihe sahen sie gleichrangig aus. Deshalb gilt überall:
+
+- **Was**: Buch oder Hörbuch, in der Textfarbe, immer vorn.
+- **Wo**: Haus (Bibliothek, grün) oder Tasche (Shop, bernstein), dahinter; blass
+  und durchgestrichen, wo es das nicht gibt. Eine Zahl zählt, wie viele Quellen
+  es führen. Haus und Tasche stehen für nichts anderes.
+- **Ob man es gerade bekommt**: ein Wort oder ein Preis, nie nur eine Farbe.
+
+In der Zeile ist das Hörbuch eine zweite Gruppe neben dem Buch, die Zeile wird
+davon nicht höher. Die Buchseite hat je Medium eine Karte statt je Quellenart
+eine Kachel (#33), und „Ausgaben und Quellen“ je Ausgabe eine Zeile.
+
 ### Quellen
 
 Zunächst Onleihe und OverDrive, also nur zum Ausleihen. Ob beam Hörbücher führt,

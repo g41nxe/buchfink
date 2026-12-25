@@ -47,7 +47,7 @@ from ..sources import build_sources, registry
 from ..store import Store
 from .comparison import Comparison, compare
 from .spider import Spider, book_spiders, unknown_families
-from .watchlist import SourceState
+from .watchlist import AudiobookOffer, SourceState, audiobook_offers
 
 #: Die Reihenfolge, in der Urteile auf der Seite stehen: was ein Mensch gesagt
 #: hat, zuerst.
@@ -233,17 +233,14 @@ def _series_label(series: str | None, index: str | None) -> str | None:
 class Category:
     """Was eine Quellen*art* ueber dieses Buch sagt (#33).
 
-    Der Kopf zeigt je Art **eine** Kachel, nicht eine je Quelle: die Seite
-    beantwortet zwei Fragen — kann ich es leihen, was kostet es —, und beide
-    haben genau eine Antwort. Mit drei Quellen standen dort dreimal 65 Pixel,
-    davon zweimal "nicht im Katalog".
+    Der Kopf zeigt je Art zuerst, wer das Buch fuehrt, und danach in **einer**
+    Zeile, wer nachgesehen und nichts gefunden hat.
 
     ``best`` ist die Quelle, die die Frage beantwortet: bei Bibliotheken die
     ausleihbare, bei Shops die guenstigste. Kennt keine das Buch, ist sie
     ``None`` — dann gibt es keinen Namen zu nennen.
 
-    ``sources`` bleibt vollstaendig, beste zuerst: darunter steht je Quelle
-    eine Blase, damit die Uebersicht nicht verloren geht.
+    ``sources`` bleibt vollstaendig, beste zuerst.
     """
 
     category: str
@@ -254,6 +251,19 @@ class Category:
     @property
     def library(self) -> bool:
         return self.category == "library"
+
+    @property
+    def found(self) -> tuple[SourceState, ...]:
+        return tuple(state for state in self.sources if state.is_found)
+
+    @property
+    def missing(self) -> tuple[tuple[str, str], ...]:
+        """Je Auskunft („nicht im Katalog", „unklar") die Quellen, die sie geben."""
+        names: dict[str, list[str]] = {}
+        for state in self.sources:
+            if not state.is_found:
+                names.setdefault(state.label, []).append(state.display)
+        return tuple((label, ", ".join(who)) for label, who in names.items())
 
 
 #: Der schlechteste Rang: diese Quelle hat nachgesehen und nichts gefunden.
@@ -444,6 +454,8 @@ class Page:
     note: str | None = None
     #: Die jüngste Beobachtung je Quelle — daraus baut der Kopf seine Kacheln.
     latest: tuple[Sighting, ...] = ()
+    #: Die Hörbücher dazu, freie zuerst (ADR 46).
+    audiobooks: tuple[AudiobookOffer, ...] = ()
     #: Der Steckbrief, sobald es einen gibt (#45).
     portrait: PortraitView | None = None
     #: Ein „unbekannt“, das ohne Text entstand, und inzwischen liegt einer bei: der
@@ -487,7 +499,7 @@ class Page:
 
     @property
     def categories(self) -> tuple[Category, ...]:
-        """Je Quellenart eine Kachel, mit allen Quellen dieser Art (#33)."""
+        """Je Quellenart alle ihre Quellen, die beste zuerst (#33)."""
         categories = []
         for category in registry.CATEGORY_ORDER:
             sources = [state for state in self.sources if state.category == category]
@@ -674,8 +686,7 @@ def _latest_per_source(history: tuple[Sighting, ...]) -> tuple[Sighting, ...]:
     """
     newest: dict[str, Sighting] = {}
     for sighting in history:
-        # Ein Hörbuch ist eine eigene Ausgabe und steht unter „Ausgaben und
-        # Quellen"; die Kachel gilt dem Buch (ADR 46).
+        # Ein Hörbuch ist eine eigene Ausgabe mit eigener Karte (ADR 46).
         if sighting.audiobook:
             continue
         # Nach dem Namen, nicht nach der Beschriftung: zwei Bibliotheken tragen
@@ -780,6 +791,8 @@ def build(store: Store, settings: Settings, book_id: int) -> Page | None:
         if str(RelationKind.WATCHING) in known
         else None,
         latest=_latest_per_source(history),
+        audiobooks=audiobook_offers(
+            store.audiobooks_by_book(settings.slug, [book_id]).get(book_id, ()), settings),
         restrict=_details(known[str(RelationKind.WATCHING)]).get("restrict")
         if str(RelationKind.WATCHING) in known
         else None,

@@ -1,0 +1,14 @@
+{# Was es ist: Buch oder Hörbuch (ADR 46).
+
+   Drei Fragen, drei Darstellungen, überall gleich:
+   - **Was** ist es? Dieses Zeichen, in der Textfarbe, immer vorn.
+   - **Wo** gibt es das? Haus (Bibliothek, grün) oder Tasche (Shop, bernstein),
+     immer dahinter; durchgestrichen und blass, wo es das nicht gibt.
+   - **Bekomme ich es gerade?** Ein Wort oder ein Preis, nie nur eine Farbe.
+
+   Haus und Tasche stehen deshalb für nichts anderes. #}
+{% macro medium_sign(audiobook=false, named=false) %}
+<svg class="i inline text-ink" {% if named %}aria-hidden="true"
+     {%- else %}role="img" aria-label="{{ 'Hörbuch' if audiobook else 'Buch' }}"{% endif %}><use
+     href="#{{ 'ic-audio' if audiobook else 'ic-book' }}"/></svg>
+{%- endmacro %}

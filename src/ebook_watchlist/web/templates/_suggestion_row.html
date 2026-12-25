@@ -3,6 +3,7 @@
    Eigene Datei, damit Stapel und Bausteinseite (`/_design`, #113) dieselbe
    Zeile zeigen — wie `_watchlist_row.html` für die Watchlist. Erwartet `item`
    (ein `Suggestion`), `actions`, `icons` und `portrait_jobs_by_item`. #}
+{% from "_medium_sign.html" import medium_sign %}
 {% from "_book_row.html" import row %}
 {% from "_decisions.html" import decisions %}
 {% from "_verdict_stars.html" import verdict_stars %}
@@ -47,6 +48,8 @@
     {% endset %}
 
     {% set under_author %}
+    {# Vorn das Medium, dahinter die Quelle (`_medium_sign.html`). #}
+    {{ medium_sign() }}
     {# Der Weg zur Quelle, wie in der Watchlist-Zeile: Symbol in der Farbe
        der Quellenart, verlinkt, wenn es dort etwas zu sehen gibt. #}
     {% if item.url %}

@@ -10,7 +10,7 @@
     Ausnahme ganz unten: Genres und Autor:innen (ADR 37, #91). -#}
 
 {#- Die Regale bekommen je ein Zeichen; die Namen stehen in `profile_page`. -#}
-{% set shelf_icons = {"watching": "ic-binoculars", "owned": "ic-lib", "liked": "ic-heart",
+{% set shelf_icons = {"watching": "ic-binoculars", "owned": "ic-check", "liked": "ic-heart",
                       "disliked": "ic-x", "dismissed": "ic-ban"} %}
 
 {#- `data-reading-profile` nur, wenn es eins gibt; die Tests lesen die Seite
@@ -280,11 +280,11 @@
     </div>
     {% endif %}
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">
-      <dt class="flex items-center gap-2 text-sm text-soft"><svg class="i shrink-0"><use href="#ic-shop"/></svg>Schnäppchen ohne Nachfrage</dt>
+      <dt class="flex items-center gap-2 text-sm text-soft"><svg class="i shrink-0"><use href="#ic-tag"/></svg>Schnäppchen ohne Nachfrage</dt>
       <dd class="ml-auto text-right text-sm whitespace-nowrap">unter <span class="font-semibold text-price">{{ view.strong_deal }}</span></dd>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">
-      <dt class="flex items-center gap-2 text-sm text-soft"><svg class="i shrink-0"><use href="#ic-tag"/></svg>Mittleres Band</dt>
+      <dt class="flex items-center gap-2 text-sm text-soft"><svg class="i shrink-0"><use href="#ic-sliders"/></svg>Mittleres Band</dt>
       <dd class="ml-auto text-right text-sm whitespace-nowrap">{{ view.strong_deal }} bis {{ view.deal }}, ab {{ view.min_discount }} % Nachlass</dd>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">

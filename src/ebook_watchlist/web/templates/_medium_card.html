@@ -1,0 +1,39 @@
+{# Je Medium eine Karte, darin je Quelle eine Zeile (ADR 46).
+
+   Eine Stelle für Buch- und Fundseite (Issue #9). Vorher stand je Quellenart
+   eine Kachel (#33); mit dem Hörbuch hätten Kacheln für das Wo und für das Was
+   nebeneinander gestanden. Die Karte sagt, was es ist, die Zeile, wo es das
+   gibt und ob man es gerade bekommt.
+
+   Die ganze Zeile ist der Verweis; ein eigenes „öffnen“ daneben sagte dasselbe
+   zweimal. #}
+{% from "_medium_sign.html" import medium_sign %}
+
+{% macro way(display, value, library=false, url=none, found=true, detail=none,
+             free=false, deal=false, when=none) %}
+<{{ "a" if url else "div" }}
+   {% if url %}href="{{ url }}" target="_blank" rel="noopener"
+   title="{{ display }} öffnen{% if when %} · Stand {{ when.strftime('%d.%m. %H:%M') }}{% endif %}"{% endif %}
+   class="group flex min-h-10 items-center gap-2 py-1 text-sm">
+  <svg class="i {{ ('text-accent' if library else 'text-price') if found else 'text-faint' }}"
+       viewBox="0 0 24 24" aria-hidden="true"><use href="#{{ 'ic-lib' if library else 'ic-shop' }}"/>
+    {%- if not found %}<path d="M3 3l18 18"/>{% endif %}</svg>
+  <span class="min-w-0 flex-1 {{ 'text-soft' if not found }}">
+    <span class="{{ 'underline-offset-2 group-hover:underline' if url }}">{{ display }}</span>
+    {% if detail %}<span class="text-xs text-soft">{{ detail }}</span>{% endif %}
+  </span>
+  <span class="shrink-0 tabular-nums
+               {{ 'text-soft' if not found else 'font-medium ' ~
+                  ('text-accent' if free else 'text-price' if deal else 'text-ink') }}"
+        >{{ value }}</span>
+</{{ "a" if url else "div" }}>
+{% endmacro %}
+
+{% macro medium_card(audiobook=false) %}
+{% set name = "Hörbuch" if audiobook else "Buch" %}
+<div class="min-w-0 rounded-lg border border-rule bg-card px-3 pt-2.5 pb-1" data-medium="{{ name }}">
+  <p class="flex items-center gap-1.5 text-sm font-semibold text-ink">
+    {{ medium_sign(audiobook, named=true) }}{{ name }}</p>
+  <div class="divide-y divide-hair">{{ caller() }}</div>
+</div>
+{% endmacro %}

@@ -125,7 +125,7 @@ def test_the_price_stands_in_the_tile_of_its_source(client: TestClient, db: Stor
         put_discovery(db, price=price, when=NOW - timedelta(days=days))
 
     body = client.get("/discovery/beam/7").text
-    tile = body[body.index("tile-clickable") :]
+    tile = body[body.index("data-medium") :]
     tile = tile[: tile.index("</a>")]
 
     assert "9,99 €" in tile

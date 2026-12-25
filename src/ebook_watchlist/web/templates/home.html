@@ -7,6 +7,7 @@
 {% endmacro %}
 
 {% block content %}
+{% from "_medium_sign.html" import medium_sign %}
 {% from "_section.html" import section %}
 {% from "_hero.html" import hero with context %}
 {% from "_book_row.html" import row %}
@@ -128,6 +129,7 @@
       {% endset %}
 
       {% set under_author %}
+      {{ medium_sign() }}
       {% if item.url %}
       <a href="{{ item.url }}" target="_blank" rel="noopener"
          title="{{ item.source_label }}: dort ansehen"

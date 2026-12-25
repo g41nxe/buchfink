@@ -569,7 +569,8 @@ def state(name: str, kind: str, found: bool = True) -> view.SourceState:
 
 def test_two_libraries_become_one_symbol_with_a_count() -> None:
     """Acht Zeichen in einer Zeile sind kein Ueberblick mehr, sondern ein
-    Muster — und welche Bibliothek welches ist, sieht man ohnehin nicht."""
+    Muster — und welche Bibliothek welches ist, sieht man ohnehin nicht. Die
+    Zahl nennt, wie viele das Buch fuehren, nicht wie viele gefragt wurden."""
     groups = view.source_groups(
         (state("onleihe", "library", found=False),
          state("overdrive", "library"),
@@ -577,7 +578,7 @@ def test_two_libraries_become_one_symbol_with_a_count() -> None:
     )
 
     assert [(g.category, g.count, g.found) for g in groups] == [
-        ("library", 2, True), ("shop", 1, True)]
+        ("library", 1, True), ("shop", 1, True)]
 
 
 def test_a_category_nobody_found_stays_dull() -> None:

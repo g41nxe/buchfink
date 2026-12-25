@@ -4,8 +4,7 @@
 {% from "_section.html" import section %}
 {% from "_blurb.html" import blurb %}
 {% from "_book_header.html" import header %}
-{% from "_source_tile.html" import tile %}
-{% from "_source_bubbles.html" import bubbles %}
+{% from "_medium_card.html" import medium_card, way %}
 {% from "_observations.html" import observations %}
 {% from "_judgement_row.html" import judgement_row %}
 {% from "_state_button.html" import state_button %}
@@ -27,28 +26,37 @@
 {% endif %}
 {% endset %}
 
-{# Je Quellenart eine Kachel mit der Quelle, die die Frage beantwortet, und
-   darunter eine Blase je Quelle dieser Art (#33). Vorher stand je Quelle eine
-   Kachel: mit drei Quellen dreimal 65 Pixel, davon zweimal "nicht im
-   Katalog". #}
+{# Je Medium eine Karte, darin je Quelle eine Zeile (ADR 46). Wer nachgesehen
+   und nichts gefunden hat, steht am Ende seiner Art in einer gemeinsamen
+   Zeile: sonst wüsste die Leserin nicht, ob eine Quelle schweigt oder gar
+   nicht gefragt wurde (#33). #}
 {% set tiles %}
+{% if page.categories %}
+{% call medium_card() %}
 {% for category in page.categories %}
-<div class="flex min-w-0 flex-col gap-2" data-tile="{{ category.category }}">
-  {{ tile(
-       category.best.display if category.best else ("Bibliothek" if category.library else "Shop"),
-       library=category.library,
-       url=category.best.url if category.best and category.best.outcome in ("linked", "confirmed") else none,
-       price=category.sighting.price if category.sighting else none,
-       availability=category.sighting.availability if category.sighting else none,
-       fallback=category.best.label if category.best
-                else ("nicht im Katalog" if category.library else "nicht gefunden"),
-       deal=category.sighting.deal if category.sighting else false,
-       when=category.sighting.when if category.sighting else none,
-       pill=origin_pill if loop.first else none,
-       fills=true) }}
-  {{ bubbles(category) }}
-</div>
+  {% for state in category.found %}
+  {% set sighting = page.latest_at(state.name) %}
+  {{ way(state.display,
+         (sighting.price or sighting.availability if sighting) or state.label,
+         library=category.library, url=state.url,
+         free=(sighting.availability == "ausleihbar" if sighting else false),
+         deal=(sighting.deal if sighting else false),
+         when=(sighting.when if sighting else none)) }}
+  {% endfor %}
+  {% for label, names in category.missing %}
+  {{ way(names, label, library=category.library, found=false) }}
+  {% endfor %}
 {% endfor %}
+{% endcall %}
+{% endif %}
+{% if page.audiobooks %}
+{% call medium_card(audiobook=true) %}
+{% for offer in page.audiobooks %}
+  {{ way(offer.display, offer.availability, library=true, url=offer.url,
+         detail=offer.recording, free=offer.free) }}
+{% endfor %}
+{% endcall %}
+{% endif %}
 {% endset %}
 
 {# Warum dieses Buch hereinkam, ausgeschrieben. Dieselben Worte wie im
@@ -67,6 +75,7 @@
      cover_file=page.cover_file,
      borrowable=page.borrowable,
      deal=page.deal,
+     pill=origin_pill.strip(),
      tiles=tiles,
      origin=origin,
      run_in_progress=run_in_progress,
@@ -340,7 +349,7 @@
 {% endif %}
 
 {% if foreign %}
-{{ section("Was andere Leser:innen sagen", "ic-lib") }}
+{{ section("Was andere Leser:innen sagen", "ic-user") }}
 <p class="mb-3 max-w-xl text-xs text-soft">
   Ein Durchschnitt aus fremden Stimmen — keine Aussage darüber, ob das Buch zu
   dir passt. Dafür stehen die Sterne oben.

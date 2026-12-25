@@ -62,12 +62,6 @@ class Editions:
     more: tuple[Edition, ...]
 
     @property
-    def mixed(self) -> bool:
-        """Ob Bücher und Hörbücher beisammenstehen — nur dann, oder bei einem
-        Hörbuch, sagt das Medium etwas."""
-        return any(e.audiobook for e in self.shown + self.more)
-
-    @property
     def worth_showing(self) -> bool:
         """Mehr als eine Ausgabe oder mehr als eine Quelle — sonst sagt der
         Kopf der Seite schon alles."""

@@ -1,29 +1,32 @@
-{# Wo es dieses Buch gibt, als ein Zeichen je Quellenart (#35).
+{# Was es gibt und wo, als eine Zeichenreihe je Zeile (#35, ADR 46).
 
-   Eine Stelle für Watchlist und Startseite (Issue #9). Farbig heißt: mindestens
-   eine Quelle dieser Art führt das Buch — grün für die Bibliothek, bernstein
-   für den Shop. Was keine führt, ist durchgestrichen und in `soft`: vorher
-   stand es stumpf in `text-rule` (1,35:1), und den Unterschied trug allein
-   die Farbe — wer Farben schlecht trennt, sah zwei gleiche Zeichen (#118).
-   Vorgelesen wird „nicht verfügbar“; den Grund nennt der Hinweis.
+   Eine Stelle für Watchlist und Startseite (Issue #9). Vorn das Medium, dann
+   seine Quellen; das Hörbuch als zweite Gruppe dahinter, wenn es eins gibt.
+   Die Bedeutung der Zeichen steht in `_medium_sign.html`.
 
-   **Ein Zeichen je Art, nicht je Quelle.** Vorher wuchs die Reihe mit jeder
-   Quelle; bei acht wären es acht Zeichen, die niemand auseinanderhält — welche
-   Bibliothek welches ist, sieht man ohnehin nicht. In einer Liste zählt: kann
-   ich es leihen, und ist es billig. Das beantwortet die Farbe. Die Zahl
-   dahinter sagt, wie viele Quellen nachgesehen haben, und erscheint erst ab
-   zwei; welche es waren, steht im Hinweis und auf der Buchseite.
+   **Ein Zeichen je Quellenart, nicht je Quelle.** Vorher wuchs die Reihe mit
+   jeder Quelle; bei acht wären es acht Zeichen, die niemand auseinanderhält.
+   Die Zahl sagt ab zwei, wie viele es führen; welche, steht im Hinweis und auf
+   der Buchseite.
 
-   Die Zeile bleibt damit gleich breit, egal wie viele Quellen dazukommen — in
-   einer Liste sollen alle Zeilen gleich gebaut sein.
+   Was keine führt, ist durchgestrichen und in `faint`: die Farbe allein trüge
+   den Unterschied nicht (#118), und in `soft` sah es aus wie das Medium
+   daneben. Eine Zahl trägt es nicht: „2“ hieß dort „zwei haben nachgesehen“ und
+   las sich wie zweimal vorhanden.
+
+   Die Zeile bleibt gleich hoch, ob mit Hörbuch oder ohne — in einer Liste
+   sollen alle Zeilen gleich gebaut sein.
 
    `stop` setzt `stopPropagation` auf die Verweise: wo die ganze Zeile das
    Label eines Kästchens ist, darf ein Klick auf die Quelle nicht auswählen.
 #}
-{% macro source_icons(groups, unresolved=false, stop=false) %}
+{% from "_medium_sign.html" import medium_sign %}
+{% macro source_icons(groups, unresolved=false, stop=false, audiobooks=()) %}
+<span class="inline-flex items-center gap-2">
+{{ medium_sign() }}
 {% for group in groups %}
 {% set symbol = "ic-lib" if group.library else "ic-shop" %}
-{% set tone = ("text-accent" if group.library else "text-price") if group.found else "text-soft" %}
+{% set tone = ("text-accent" if group.library else "text-price") if group.found else "text-faint" %}
 <{{ "a" if group.url else "span" }}
    {% if group.url %}href="{{ group.url }}" target="_blank" rel="noopener"
    {% if stop %}onclick="event.stopPropagation()"{% endif %}
@@ -31,13 +34,31 @@
           inline-flex items-center gap-0.5 {{ tone }}"
    title="{{ group.hint }}">
   {% if group.found %}<svg class="i"><use href="#{{ symbol }}"/></svg>
+  {%- if group.count > 1 %}<span class="text-[0.7rem] tabular-nums">{{ group.count }}</span>{% endif %}
   {%- else %}<svg class="i" viewBox="0 0 24 24" data-missing><use href="#{{ symbol }}"/>
     <path d="M3 3l18 18"/></svg><span class="sr-only">nicht verfügbar</span>{% endif %}
-  {%- if group.count > 1 %}<span class="text-[0.7rem] tabular-nums"
-    >{{ group.count }}</span>{% endif %}
 </{{ "a" if group.url else "span" }}>
 {% endfor %}
 {% if unresolved %}
 <span class="text-xs text-soft italic">noch nicht gesucht</span>
+{% endif %}
+</span>
+{% if audiobooks %}
+{# Die freien stehen vorn (`audiobook_offers`): dorthin führt der Klick. #}
+{% set first = audiobooks[0] %}
+{% set libraries = audiobooks | map(attribute="display") | unique | list | length %}
+<span class="inline-flex items-center gap-2 border-l border-rule pl-2.5" data-audiobook>
+{{ medium_sign(audiobook=true) }}
+<{{ "a" if first.url else "span" }}
+   {% if first.url %}href="{{ first.url }}" target="_blank" rel="noopener"
+   {% if stop %}onclick="event.stopPropagation()"{% endif %}
+   class="hover:opacity-70 {% else %}class="{% endif %}
+          inline-flex items-center gap-0.5 text-accent"
+   title="{% for o in audiobooks %}{{ o.display }}: {{ o.label }}, {{ o.availability }}{{ ' · ' if not loop.last }}{% endfor %}">
+  <svg class="i"><use href="#ic-lib"/></svg>
+  {%- if libraries > 1 %}<span class="text-[0.7rem] tabular-nums">{{ libraries }}</span>{% endif %}
+  {%- if first.free %}<span class="ml-0.5 text-xs">ausleihbar</span>{% endif %}
+</{{ "a" if first.url else "span" }}>
+</span>
 {% endif %}
 {% endmacro %}
