@@ -50,6 +50,9 @@ own, marked as coming from the series — except volumes the reader already has
 another relation to. Unwatching the series deactivates only those entries
 (ADR 35).
 
+One entry covers both Media: the row offers the book and the audiobook side by
+side, and either becoming available is reported (ADR 46).
+
 ### Book
 *deutsch: Buch*
 
@@ -68,7 +71,7 @@ so "watched until you bought it" stays visible.
 | kind | deutsch (the state) | on the button | what it says |
 | --- | --- | --- | --- |
 | `watching` | in Beobachtung | Beobachten | on the Watchlist, reported at every price |
-| `owned` | im Besitz | Hab ich | the reader has it |
+| `owned` | im Besitz | Hab ich | the reader has it, in this Medium (ADR 46) |
 | `liked` | Mag ich | Mag ich | read, and it was good |
 | `disliked` | Kein Interesse | Doof | read, and it was not |
 | `dismissed` | Ausgeschlossen | Ausschließen | never offer this book again |
@@ -210,6 +213,22 @@ Manifestation; without an ISBN, Source plus item number. Price, availability and
 Observations belong to the Edition; owning and watching too (ADR 36). Pages and
 links name an Edition (`/work/<isbn>`), never a Work key, because ISBNs do not
 change and Work keys do (ADR 42).
+
+### Medium
+*deutsch: Medium*
+
+How an Edition is taken in: *Buch* (`book`, ebook or paper) or *Hörbuch*
+(`audiobook`). A property of the Edition, never of the Work: whether a book fits
+the reader is decided once, for the Work; the Medium is the choice that follows
+(ADR 46). Owning is per Medium, liking is not. Not *Format*: that word means the
+file type (EPUB).
+
+### Recording
+*deutsch: Fassung*
+
+Which version of the text an audiobook gives: *ungekürzt*, *gekürzt*, *Hörspiel*
+— or *Fassung unbekannt* where the Source does not say. Always named, never a
+reason to hide the audiobook (ADR 46).
 
 ### Reading Languages
 *deutsch: Lesesprachen*
@@ -796,6 +815,16 @@ free text — the code decides, no model is asked.
 
 **Reader-facing name: *deine Sicht*** — the section asks "Sieht das Modell
 dieses Buch anders als du?"
+
+### Other Medium Offer
+*deutsch: Angebot im anderen Medium*
+
+A book the reader owns in one Medium that a library can lend right now in the
+other. Neither a Suggestion nor a Watchlist Entry: it has its own section on the
+start page, and turning it down closes only that Medium (ADR 46).
+
+**Reader-facing name: *Auch als Hörbuch*** — or *Auch als Buch* where the
+audiobook is what she has.
 
 ### Owned Books
 *deutsch: Meine Bücher*

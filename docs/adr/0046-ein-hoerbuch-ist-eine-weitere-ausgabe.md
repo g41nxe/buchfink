@@ -1,0 +1,92 @@
+# 46. Ein Hörbuch ist eine weitere Ausgabe: erst passt das Buch, dann das Medium
+
+Buchfink sucht künftig auch nach Hörbüchern. Ein Hörbuch ist eine Ausgabe
+desselben Werks, keine eigene Sache mit eigener Liste: ob ein Buch passt,
+entscheidet das Leseprofil, und danach sieht die Leserin, in welchen Medien es
+zu haben ist. Einzelheiten in #123; Grundlage: Grillen am 25.12.2026.
+
+## Kontext
+
+Alle Quellen werden nur nach E-Books gefragt: beam verkauft sie, OverDrive ist
+fest auf EPUB gefiltert, die Onleihe auf `media: [ebook]` gestellt.
+
+Trotzdem kamen Hörbücher herein. Die Onleihe filtert nach dem Medium, „but
+never filter everything away": hat sie zu einem Watchlist-Titel nur ein
+Hörbuch, wird das zugeordnet, ohne dass es jemand sagt. So trug *Koma* die ISBN
+des Hörbuchs, und das Fegen der Reihe hielt das E-Book für ein neues Buch
+(20.11.2026). Bei *Der Knochenjäger* steht es noch so.
+
+Was die Quellen über Hörbücher wissen, zeigen die gespeicherten Seiten:
+OverDrive nennt Sprecher:in, Spieldauer und `Abridged`/`Unabridged`; die
+Onleihe trennt die Kategorien Hörbuch und Hörspiel, „ungekürzt“ steht nur
+manchmal im Titel.
+
+## Entscheidung
+
+### Ein Buch, ein Eintrag, alle Optionen
+
+- Jede Ausgabe hat ein **Medium**: Buch oder Hörbuch. Das Werk hält beide
+  zusammen (ADR 36, 42).
+- Die **Watchlist** führt ein Buch einmal und prüft beide Medien. Die Zeile
+  zeigt beide Angebote, gemeldet werden beide. Eine Einstellung je Eintrag gibt
+  es nicht: die Leserin entscheidet, wenn sie die Optionen sieht.
+- **Vorschläge** entstehen auch aus Funden, die es nur als Hörbuch gibt. Sie
+  sind gekennzeichnet und gehen durch dasselbe Bewertungstor, mit demselben
+  Budget.
+- **Gemeinsam** bleiben Leseprofil, *Mag ich*, *Doof*, Sterne, Steckbrief,
+  Autor:innen, Themen und Lesesprachen. Sie gelten der Geschichte.
+
+### Die Fassung wird genannt, nicht gefiltert
+
+Ein Hörbuch ist ungekürzt, gekürzt, ein Hörspiel, oder die Quelle sagt es
+nicht. Alle vier zählen und tragen ihre Beschriftung. Schweigt die Quelle,
+steht „Fassung unbekannt“ da, nie stillschweigend „ungekürzt“.
+
+### „Hab ich“ gilt je Medium
+
+- Besitz hängt an der Ausgabe (ADR 36) und damit am Medium. Was heute *Hab ich*
+  trägt, zählt als Buch, gleich ob E-Book oder Papier.
+- Gibt es an der Stelle beide Medien, fragt der Knopf nach: Buch, Hörbuch oder
+  beides. Gibt es nur eines, bleibt es bei einem Klick.
+- Wer es in einem der beiden Medien hat, für den ist es in Watchlist und Stapel
+  erledigt; das andere Medium bietet der Abschnitt unten an.
+
+### „Auch als Hörbuch“ auf der Startseite
+
+Ein eigener Abschnitt nennt Bücher, die die Leserin in einem Medium hat und die
+im anderen **gerade ausleihbar** sind, in beide Richtungen. Er gehört weder zur
+Watchlist noch zum Stapel.
+
+- Höchstens drei, mit einem Weg zu allen; *Mag ich* zuerst, dann nach
+  Übereinstimmung; *Doof* fehlt.
+- *Beobachten* setzt das andere Medium auf die Watchlist, *Hab ich* erledigt es,
+  *Kein Interesse* schließt nur dieses Medium aus. Das Buch selbst und sein
+  *Mag ich* bleiben unberührt.
+- Ohne Entscheidung bleibt ein Eintrag, solange er ausleihbar ist.
+
+### Quellen
+
+Zunächst Onleihe und OverDrive, also nur zum Ausleihen. Ob beam Hörbücher führt,
+wird beim Bauen einmal geprüft.
+
+Die Bücher im Besitz werden in kleinen Portionen gesucht, etwa 15 je Lauf:
+alle auf einmal wären rund 160 Anfragen. Danach werden Gefundene regelmäßig
+geprüft und nicht Gefundene selten.
+
+## Verworfen
+
+- **Getrennte Listen** für E-Books und Hörbücher: die Leserin will zu einem
+  Buch, das passt, alle Optionen auf einen Blick.
+- **Nur ungekürzte Lesungen**, oder gekürzte nur als Ersatz: die Beschriftung
+  genügt, um zu entscheiden.
+- **Besessene Bücher als Hörbuch im Stapel**: der Stapel zeigt neue Geschichten.
+
+## Folgen
+
+- Der Rückfall der Onleihe auf ein anderes Medium endet: ein Hörbuch ist eine
+  zweite Option und gibt dem Buch nie mehr seine ISBN. *Koma* und *Der
+  Knochenjäger* werden bereinigt.
+- Eine Quelle kann zu einem Buch zwei Zuordnungen haben, je Medium eine. Heute
+  ist es höchstens eine je Buch und Quelle.
+- Die Zeile vertritt nicht mehr nur eine Ausgabe, sondern zwei Angebote.
+- Mehr Anfragen an beide Bibliotheken je Lauf.
