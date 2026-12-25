@@ -735,6 +735,14 @@ _CHILDRENS = ("kinderbuch", "kinderroman", "kinderkrimi", "für junge leser",
 _YOUNG_ADULT = ("jugendbuch", "jugendroman", "young adult", "für jugendliche")
 
 
+def _an_observation_knows_its_medium(connection: Connection) -> None:
+    """Buch oder Hörbuch, und die Fassung (ADR 46). Was davor gesehen wurde,
+    bleibt leer und zählt als Buch."""
+    if _has_table(connection, "observation"):
+        add_column(connection, "observation", "medium", "TEXT")
+        add_column(connection, "observation", "recording", "TEXT")
+
+
 def _a_series_knows_its_wikidata_item(connection: Connection) -> None:
     """Die Reihe merkt sich ihre Q-Nummer bei Wikidata — daher kommt ihre
     Bandliste (ADR 45). Die Tabelle ``wikidata_record`` legt ``create_all`` an."""
@@ -886,6 +894,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     _a_split_volume_is_its_own_work,
     _childrens_books_get_their_genre,
     _a_series_knows_its_wikidata_item,
+    _an_observation_knows_its_medium,
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)

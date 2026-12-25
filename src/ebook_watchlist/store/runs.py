@@ -288,6 +288,8 @@ class RunsMixin(StoreCore):
                     pages=obs.pages,
                     subtitle=obs.subtitle,
                     isbn=obs.isbn,
+                    medium=str(obs.medium),
+                    recording=str(obs.recording) if obs.recording else None,
                     series=obs.series,
                     observed_at=obs.observed_at or observed_at,
                 )

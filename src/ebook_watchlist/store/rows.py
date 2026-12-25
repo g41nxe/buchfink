@@ -32,7 +32,7 @@ from ..catalog.series import series_key
 from ..catalog.work import work_key
 from ..cleaning import author_key, preferred_spelling
 from ..judging.portrait import Portrait, Trait
-from ..models import Availability, MatchReason, Observation
+from ..models import Availability, MatchReason, Medium, Observation, Recording
 
 #: Wie oft eine neue Fassung bei einer Kollision der Nummer erneut versucht wird.
 _VERSION_ATTEMPTS = 20
@@ -103,6 +103,10 @@ class ObservationRow(Base):
     rating_votes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Die Seitenzahl, von der Detailseite (#73).
     pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Buch oder Hörbuch, und die Fassung (ADR 46). Leer bei allem, was vor
+    #: dem 25.12.2026 gesehen wurde: gesucht wurden bis dahin nur Bücher.
+    medium: Mapped[str | None] = mapped_column(String, nullable=True)
+    recording: Mapped[str | None] = mapped_column(String, nullable=True)
     observed_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
     # Serves the max-id-per-item lookup that every diff starts with.
@@ -728,6 +732,8 @@ def _to_observation(row: ObservationRow) -> Observation:
         rating=row.rating,
         rating_votes=row.rating_votes,
         pages=row.pages,
+        medium=Medium(row.medium) if row.medium else Medium.BOOK,
+        recording=Recording(row.recording) if row.recording else None,
         observed_at=row.observed_at,
     )
 

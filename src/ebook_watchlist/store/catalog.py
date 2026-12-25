@@ -25,7 +25,7 @@ from ..cleaning import author_key
 from ..dnb import Record
 from ..matching.bundles import looks_like_bundle, volume_titles
 from ..matching.normalize import normalize_title
-from ..models import LINK_OUTCOMES, Observation
+from ..models import LINK_OUTCOMES, Medium, Observation
 from ..relations import RelationKind
 from .observations import ObservationsMixin
 from .rows import (
@@ -1057,6 +1057,17 @@ class CatalogMixin(ObservationsMixin):
                 return
             row.cover_file = file_name
             session.commit()
+
+    def learn_isbns(self, found: Iterable[Observation]) -> None:
+        """Jeder Lauf, der große wie der enge, lehrt die Bücher ihre ISBN.
+
+        Ein Hörbuch lehrt sie nicht: es ist eine zweite Ausgabe, und seine
+        Nummer am Buch ließ *Koma* zweimal auf der Watchlist stehen (ADR 46).
+        """
+        for observation in found:
+            if (observation.book_id and observation.isbn
+                    and observation.medium is not Medium.AUDIOBOOK):
+                self.learn_isbn(observation.book_id, observation.isbn)
 
     def learn_isbn(self, book_id: int, isbn: str) -> bool:
         """Die ISBN nachtragen, die ein Watchlist-Eintrag selbst nicht mitbrachte.

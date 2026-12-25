@@ -181,9 +181,7 @@ def check_one(book_id: int, *, now: datetime | None = None) -> Report:
         # wie im Rundgang (``run.py``): ohne sie fehlten einem gerade
         # aufgenommenen Band Reihe, Wikidata und „Reihe von Hand“, bis der
         # nächste große Lauf kam (Klingen-Saga, 01.11.2026).
-        for observation in found:
-            if observation.book_id and observation.isbn:
-                store.learn_isbn(observation.book_id, observation.isbn)
+        store.learn_isbns(found)
         _ask_the_library(store, client, book_id, now)
         _ask_wikidata(store, client, book_id, now)
         # Erst die Geschichte, dann das Beiwerk — dieselbe Reihenfolge wie im

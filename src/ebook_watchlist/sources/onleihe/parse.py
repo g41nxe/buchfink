@@ -14,8 +14,9 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup, Tag
 
 from ...matching.normalize import volume_of
-from ...models import Availability, MatchReason, Observation
+from ...models import Availability, MatchReason, Medium, Observation, Recording
 from ..base import SourceStructureError
+from ..recording import recording_of
 from . import selectors as sel
 
 _INT = re.compile(r"\d+")
@@ -71,6 +72,9 @@ class Detail:
     #: (Nummer, Name) je Kategorie unter „Kategorie:" — gesammelt, damit die
     #: Genre-Tabelle der Onleihe sich ohne eigene Anfrage füllt (#92).
     categories: tuple[tuple[str, str], ...] = ()
+    #: Buch oder Hörbuch, aus „Format:", und die Fassung (ADR 46).
+    medium: Medium = Medium.BOOK
+    recording: Recording | None = None
 
     @property
     def availability(self) -> Availability:
@@ -120,6 +124,12 @@ def parse_detail(html: str) -> Detail:
         match = _DATE.search(raw_date)
         available_from = match.group(1) if match else None
 
+    categories = _categories(page)
+    audio = (_labelled_value(page, sel.LABEL_FORMAT) or "").casefold().startswith(
+        sel.AUDIO_FORMAT_PREFIX
+    )
+    subtitle = page.select_one(sel.DETAIL_SUBTITLE)
+
     return Detail(
         title=title,
         series=_labelled_value(page, sel.LABEL_SERIES),
@@ -137,7 +147,13 @@ def parse_detail(html: str) -> Detail:
         publisher=_publisher(page),
         pages=_pages(_labelled_value(page, sel.LABEL_PAGES)),
         series_ref=_series_ref(page),
-        categories=_categories(page),
+        categories=categories,
+        medium=Medium.AUDIOBOOK if audio else Medium.BOOK,
+        recording=recording_of(
+            title,
+            subtitle.get_text(" ", strip=True) if subtitle else None,
+            *(name for _, name in categories),
+        ) if audio else None,
     )
 
 
@@ -310,6 +326,15 @@ def _medium_of(card: Tag) -> str | None:
     return None
 
 
+def _medium_and_recording(card: Candidate) -> tuple[Medium, Recording | None]:
+    """Buch oder Hörbuch nach dem Zeichen der Karte, die Fassung nach ihrem Text."""
+    if card.medium not in sel.AUDIO_ICONS:
+        return Medium.BOOK, None
+    if card.medium == sel.MEDIUM_BY_NAME["hoerspiel"]:
+        return Medium.AUDIOBOOK, Recording.DRAMA
+    return Medium.AUDIOBOOK, recording_of(card.title, card.subtitle)
+
+
 def _card_available(card: Tag) -> bool | None:
     """Frei oder verliehen, nach der Karte (#74).
 
@@ -451,6 +476,7 @@ def parse_list(
         if item_id is None:
             continue
         isbn = _COVER_ISBN.search(card.cover_url or "")
+        medium, recording = _medium_and_recording(card)
         found_items.append(
             Observation(
                 source=source,
@@ -460,6 +486,8 @@ def parse_list(
                 match_reason=MatchReason.GENRE_CATEGORY,
                 category=onleihe_list.name,
                 isbn=isbn.group(1) if isbn else None,
+                medium=medium,
+                recording=recording,
                 availability=Availability.AVAILABLE,
                 cover_url=card.cover_url,
                 blurb=card.blurb,
@@ -499,6 +527,7 @@ def series_volumes(
         if card.medium not in media or item_id is None:
             continue
         isbn = _COVER_ISBN.search(card.cover_url or "")
+        medium, recording = _medium_and_recording(card)
         # „Roman - Die sieben Schwestern 7": der Band steht im letzten Abschnitt.
         number = volume_of((card.subtitle or "").split(" - ")[-1])
         volumes.append(
@@ -509,6 +538,8 @@ def series_volumes(
                 author=_natural_author(card.author),
                 match_reason=MatchReason.WATCHLIST,
                 isbn=isbn.group(1) if isbn else None,
+                medium=medium,
+                recording=recording,
                 availability=Availability.AVAILABLE if card.available else Availability.UNAVAILABLE,
                 cover_url=card.cover_url,
                 url=card.url,
@@ -551,6 +582,7 @@ def author_finds(
         if kennung is None:
             continue
         isbn = _COVER_ISBN.search(card.cover_url or "")
+        medium, recording = _medium_and_recording(card)
         funde.append(
             Observation(
                 source=source,
@@ -559,6 +591,8 @@ def author_finds(
                 author=name,
                 match_reason=MatchReason.PROFILE_AUTHOR,
                 isbn=isbn.group(1) if isbn else None,
+                medium=medium,
+                recording=recording,
                 availability=Availability.AVAILABLE,
                 cover_url=card.cover_url,
                 blurb=card.blurb,

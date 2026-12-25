@@ -16,8 +16,9 @@ import json
 import re
 from dataclasses import dataclass
 
-from ...models import Availability, MatchReason, Observation
+from ...models import Availability, MatchReason, Medium, Observation, Recording
 from ..base import SourceStructureError
+from ..recording import recording_of
 from . import selectors as sel
 
 #: Dieselbe Pruefung wie bei den beiden anderen Quellen: eine ISBN-13 beginnt
@@ -52,6 +53,9 @@ class Detail:
     holds: int
     blurb: str | None = None
     cover_url: str | None = None
+    #: Buch oder Hörbuch, und die Fassung (ADR 46).
+    medium: Medium = Medium.BOOK
+    recording: Recording | None = None
 
     @property
     def availability(self) -> Availability:
@@ -117,6 +121,8 @@ def parse_title(item: dict) -> Detail:
     # (*Auslöschung*, 24.10.2026). Das ist eine Auskunft, kein Umbau; fehlen
     # die Zähler *ohne* diese Angabe, bleibt es laut (ADR 7).
     count = _count if item.get("isOwned") is False else _int
+    art = item.get("type")
+    audio = isinstance(art, dict) and art.get("id") == sel.AUDIOBOOK_TYPE
     return Detail(
         title=title.strip(),
         author=_text(item, "firstCreatorName"),
@@ -126,6 +132,9 @@ def parse_title(item: dict) -> Detail:
         holds=count(item, "holdsCount"),
         blurb=_text(item, "description"),
         cover_url=_cover(item),
+        medium=Medium.AUDIOBOOK if audio else Medium.BOOK,
+        recording=recording_of(title, _text(item, "subtitle"), _text(item, "edition"))
+        if audio else None,
     )
 
 

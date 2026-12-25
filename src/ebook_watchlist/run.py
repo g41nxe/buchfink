@@ -1327,9 +1327,7 @@ def _run(
     # Ein Watchlist-Eintrag kommt ohne ISBN aus der YAML; die Beobachtung
     # bringt sie mit. Erst dadurch bekommt das Buch die Identitaet, an der zwei
     # Quellen sich treffen koennen (ADR 18).
-    for observation in observations:
-        if observation.book_id and observation.isbn:
-            store.learn_isbn(observation.book_id, observation.isbn)
+    store.learn_isbns(observations)
     previous = store.latest_observations(settings.slug, keys_of(observations))
     # Angesaet ist je *Quelle*: ein Interesse, das beam kennt, ist der Onleihe
     # deswegen nicht vertraut. Vorher genuegte "irgendeine Quelle", und die

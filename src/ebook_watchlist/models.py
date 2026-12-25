@@ -15,6 +15,23 @@ class Availability(StrEnum):
     UNKNOWN = "unknown"
 
 
+class Medium(StrEnum):
+    """Wie eine Ausgabe aufgenommen wird (ADR 46). Eine Eigenschaft der
+    Ausgabe, nie des Werks: ob ein Buch passt, entscheidet sich vorher."""
+
+    BOOK = "book"
+    AUDIOBOOK = "audiobook"
+
+
+class Recording(StrEnum):
+    """Welche Fassung ein Hörbuch bietet. Schweigt die Quelle, bleibt sie
+    ``None`` — nie stillschweigend „ungekürzt" (ADR 46)."""
+
+    UNABRIDGED = "unabridged"
+    ABRIDGED = "abridged"
+    DRAMA = "drama"
+
+
 class MatchReason(StrEnum):
     """Why an item is in the Snapshot at all (see CONTEXT.md)."""
 
@@ -108,6 +125,10 @@ class Observation:
     #: Die BISAC-Codes, wo die Quelle sie nennt (OverDrive). Nicht im Journal:
     #: sie landen in der Zuordnung je ISBN (ADR 37, #88).
     bisac: tuple[str, ...] = ()
+    #: Buch oder Hörbuch, und bei einem Hörbuch die Fassung, wo die Quelle
+    #: sie nennt (ADR 46).
+    medium: Medium = Medium.BOOK
+    recording: Recording | None = None
     observed_at: datetime | None = None
     # --- Belege fuer den `Portrayer` (#17) ---------------------------------
     # Nicht gespeichert und nicht verglichen: sie werden erst unmittelbar vor

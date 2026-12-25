@@ -186,6 +186,8 @@ class OverdriveSource(LibrarySource):
             match_reason=MatchReason.WATCHLIST,
             watchlist_key=entry.key,
             isbn=detail.isbn,
+            medium=detail.medium,
+            recording=detail.recording,
             availability=detail.availability,
             reservation_count=detail.holds,
             cover_url=detail.cover_url,

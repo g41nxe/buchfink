@@ -97,13 +97,17 @@ def test_the_ebook_is_preferred_over_the_audiobook_of_the_same_novel() -> None:
     assert not resolution.accepted.payload.endswith(RILEY)
 
 
-def test_a_format_nobody_stocks_falls_back_instead_of_vanishing() -> None:
+def test_another_medium_is_not_taken_for_the_book() -> None:
+    """Hat die Onleihe nur ein anderes Medium, führt sie das Gesuchte nicht.
+    Früher nahm sie dann, was da war — so bekam *Koma* ein Hörbuch (ADR 46)."""
     onleihe = source(fixture("search-hits.html"), media=("ic_evideo",))
+
     resolution = onleihe.resolve(
         WatchlistEntry(title="Die sieben Schwestern", author="Lucinda Riley")
     )
+
     assert resolution is not None
-    assert resolution.ranked
+    assert resolution.confidence is Confidence.NO_MATCH
 
 
 def test_no_hits_means_not_in_this_catalogue_not_an_error() -> None:

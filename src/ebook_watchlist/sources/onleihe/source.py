@@ -180,6 +180,8 @@ class OnleiheSource(LibrarySource):
             watchlist_key=entry.key,
             series=detail.series,
             isbn=detail.isbn,
+            medium=detail.medium,
+            recording=detail.recording,
             availability=detail.availability,
             reservation_count=detail.reservations,
             available_from=detail.available_from,
@@ -212,11 +214,15 @@ class OnleiheSource(LibrarySource):
         return f"{entry.title} {surname}"
 
     def _preferred(self, found: list[parse.Candidate]) -> list[parse.Candidate]:
-        """Keep only the formats we want — but never filter everything away."""
+        """Keep only the formats we want.
+
+        Früher blieb alles stehen, wenn das Gesuchte fehlte: hatte die Onleihe
+        nur das Hörbuch, wurde es für das Buch gehalten (*Koma*). Ein anderes
+        Medium ist eine zweite Option, kein Ersatz (ADR 46).
+        """
         if not self.media:
             return found
-        wanted = [card for card in found if card.medium in self.media]
-        return wanted or found
+        return [card for card in found if card.medium in self.media]
 
     def resolve(self, entry: WatchlistEntry) -> Resolution | None:
         query = Query(title=entry.title, author=entry.author)

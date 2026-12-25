@@ -47,6 +47,8 @@ MEDIUM_BY_NAME = {
     "elearning": "ic_elearning",
 }
 MEDIUM_ICONS = frozenset(MEDIUM_BY_NAME.values())
+#: Welche davon ein Hörbuch sind (ADR 46).
+AUDIO_ICONS = frozenset({"ic_eaudio", "ic_ehoerspiel"})
 
 #: The Onleihe lists the ebook and the audiobook of a novel as two separate
 #: titles with the same title and author. Without a preference the matcher
@@ -100,6 +102,9 @@ LABEL_YEAR = "Jahr:"
 LABEL_SERIES = "Reihe:"
 LABEL_ISBN = "ISBN:"
 LABEL_PAGES = "Umfang:"
+#: „eBook EPUB (Adobe DRM)", bei einem Hörbuch „eAudio Stream".
+LABEL_FORMAT = "Format:"
+AUDIO_FORMAT_PREFIX = "eaudio"
 #: Die Kategorien eines Titels: eine flache Liste von Links, kein Pfad (#92).
 LABEL_CATEGORY = "Kategorie:"
 #: Die Liste einer Reihe, wie der Link „Reihe:" sie nennt (#85).
