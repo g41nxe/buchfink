@@ -207,6 +207,24 @@ def test_the_hammer_stays_in_its_row(server: str, page, monkeypatch) -> None:
     _no_sideways_scroll(page)
 
 
+def test_a_long_word_in_the_reason_stays_on_the_page(server: str, page, monkeypatch) -> None:
+    """Nennt der Hammer als Grund einen Dateipfad, bricht der um. In der CI
+    fehlt das Vokabular, und sein Pfad schob die Seite 6 px zur Seite — aber
+    erst nach zwei Sekunden, deshalb fiel der Test nur manchmal durch
+    (25.12.2026)."""
+    from ebook_watchlist.web import discovery
+
+    path = "/home/runner/work/buchfink/buchfink/" + "vocabulary/" * 6 + "taxonomie.yaml"
+    monkeypatch.setattr(discovery, "portray", lambda *a, **k: f"Vokabular fehlt: {path}")
+    _found(Store(paths.db_path()), "l1", "Ein Fund mit langem Grund")
+
+    page.goto(server + "/suggestions")
+    row = page.locator("li", has_text="Ein Fund mit langem Grund").first
+    row.locator("button[hx-post*='/portrait']").first.click()
+    row.locator("button[aria-label*='taxonomie.yaml']").wait_for()
+    _no_sideways_scroll(page)
+
+
 # --- hell und dunkel -------------------------------------------------------------
 
 
