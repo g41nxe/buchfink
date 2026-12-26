@@ -5,7 +5,7 @@
 
 <p align="center">
   <b>Weniger suchen. Mehr lesen.</b><br>
-  Dein Bücherfink für E-Books aus der Berliner Bibliothek und dem Shop.<br>
+  Dein Bücherfink für E-Books und Hörbücher aus der Berliner Bibliothek und dem Shop.<br>
   Er sieht jeden Tag nach, was auf deiner Watchlist ausleihbar oder billig geworden ist,<br>
   findet Bücher, nach denen du nie gesucht hättest — und sagt dir, ob sie zu dir passen.
 </p>
@@ -35,7 +35,7 @@
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/readme/telefon-fund-dunkel.webp">
-    <img src="docs/bilder/readme/telefon-fund-hell.webp" width="190" alt="Das Urteil zu einem Fund: fünf Sterne, 74 Prozent, Begründung und Merkmale">
+    <img src="docs/bilder/readme/telefon-fund-hell.webp" width="190" alt="Das Urteil zu einem Fund: fünf Sterne, 76 Prozent, Begründung und Merkmale">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/readme/telefon-profil-dunkel.webp">
@@ -59,7 +59,7 @@ solltest. Ein Tagesbericht nur dann, wenn sich etwas geändert hat.
 <a href="https://voebb.onleihe.de">Onleihe</a> und
 <a href="https://voebb.overdrive.com">OverDrive</a> des VÖBB, dazu
 <a href="https://www.beam-shop.de">beam-shop.de</a>: Preis und
-Ausleihbarkeit jedes Titels auf einen Blick.
+Ausleihbarkeit jedes Titels auf einen Blick, das Hörbuch gleich neben dem Buch.
 </td>
 <td width="33%" valign="top">
 <img src="docs/bilder/readme/zeichen-schnaeppchen.svg" width="32" alt=""><br>
@@ -115,6 +115,13 @@ flowchart LR
   Code gegen dein Leseprofil — ändert sich das Profil, ist jede Zahl sofort
   neu. Passt ein Steckbrief nicht, beschreibt der Hammer in der Zeile das Buch
   neu.
+- **Erst das Buch, dann das Medium.** Ein Hörbuch ist eine weitere Ausgabe
+  desselben Buchs: ein Eintrag auf der Watchlist, beide Angebote, dazu die
+  Fassung — ungekürzt, gekürzt oder Hörspiel. „Hab ich“ gilt je Medium, dein
+  Geschmack für beide. Hörbücher kommen aus der Bibliothek, der Shop verkauft
+  keine.
+- **Du folgst Reihen.** Neue Bände kommen von selbst auf die Watchlist, und du
+  siehst, wie viele du schon hast.
 - **Du schärfst nach, wo du liest.** Auf jeder Buchseite: „Mag ich“ oder
   „Doof“, dazu die Merkmale, auf die es dir ankommt. Jede Änderung ist eine
   neue Fassung des Profils.
@@ -168,18 +175,18 @@ nur ohne Sterne, Merkmale und Abgleich (siehe oben).
   <img src="docs/bilder/readme/desktop-fund-hell.webp" width="800" alt="Fundseite mit Bewertung und Abgleich mit dem Leseprofil">
 </picture>
 
-**Vorschläge** — nach Übereinstimmung sortiert, entschieden mit einem Klick
+**Vorschläge** — nach Übereinstimmung sortiert, nach Anlass, Ort und Typ gefiltert, entschieden mit einem Klick
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/readme/desktop-vorschlaege-dunkel.webp">
   <img src="docs/bilder/readme/desktop-vorschlaege-hell.webp" width="800" alt="Vorschlagsseite mit Sternen, Preisen und Zeichen zum Entscheiden">
 </picture>
 
-**Watchlist** — Preis und Ausleihstatus, „Nur Watchlist“ prüft sofort nach
+**Watchlist** — Preis und Ausleihstatus, Buch und Hörbuch in einer Zeile
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/readme/desktop-watchlist-dunkel.webp">
-  <img src="docs/bilder/readme/desktop-watchlist-hell.webp" width="800" alt="Watchlist mit Statuszeile, Preisen und Ausleihstatus">
+  <img src="docs/bilder/readme/desktop-watchlist-hell.webp" width="800" alt="Watchlist: je Zeile Zeichen für Buch und Hörbuch, für Bibliothek und Shop, dazu Preis und Ausleihstatus">
 </picture>
 
 **Leseprofil** — die Geschmacksform, gelernt aus deinen Büchern
@@ -189,11 +196,11 @@ nur ohne Sterne, Merkmale und Abgleich (siehe oben).
   <img src="docs/bilder/readme/desktop-profil-hell.webp" width="800" alt="Profilseite mit Zählern, Geschmacksform und bevorzugten Merkmalen">
 </picture>
 
-**Buchseite** — was du dazu sagst, wo es zu haben ist
+**Buchseite** — wo es zu haben ist, als Buch und als Hörbuch, und was du dazu sagst
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/readme/desktop-buch-dunkel.webp">
-  <img src="docs/bilder/readme/desktop-buch-hell.webp" width="800" alt="Buchseite mit Quellen, Beziehungen und Klappentext">
+  <img src="docs/bilder/readme/desktop-buch-hell.webp" width="800" alt="Buchseite mit je einer Karte für Buch und Hörbuch, den Beziehungen und allen Ausgaben">
 </picture>
 
 **Startseite** — was jetzt zu haben ist
@@ -237,7 +244,8 @@ und **systemd** auf Linux oder dem Raspberry Pi stehen in
 ## Entwickeln
 
 ```bash
-uv run pytest && uv run ruff check .
+uv run pytest && uv run ruff check . && uv run basedpyright
+uv run pytest -m browser -n 0     # Layout im echten Browser
 ```
 
 Die Suite greift nicht aufs Netz; Smoke-Tests gegen die echten Quellen laufen
@@ -253,7 +261,7 @@ Tests zum Urteil übersprungen; ein anderes Verzeichnis nennt
 | --- | --- |
 | [Rundgang](docs/rundgang.md) | was das Werkzeug kann und wie ein Lauf arbeitet, ohne den Code zu lesen |
 | [Glossar](CONTEXT.md) | jeder englische Begriff mit seinem deutschen Wort |
-| [Entscheidungen](docs/adr) | alle ADRs; zum Urteil vor allem [ADR 33](docs/adr/0033-das-leseprofil-entsteht-aus-buechern-und-der-code-urteilt.md) |
+| [Entscheidungen](docs/adr) | alle ADRs; zum Urteil vor allem [ADR 33](docs/adr/0033-das-leseprofil-entsteht-aus-buechern-und-der-code-urteilt.md), zu Hörbüchern [ADR 46](docs/adr/0046-ein-hoerbuch-ist-eine-weitere-ausgabe.md) |
 | [Bewertungsschema](docs/bewertungsschema.yaml) | Gewichte, Sternetabelle und die Schwelle für den Vorschlagsstapel |
 | [Offene Punkte](docs/offene-punkte.md) | was fehlt, und welche Behauptungen sich als falsch erwiesen haben |
 | [Recherche](docs/research) | Quellen, Metadaten, die [Urteilsmethode](docs/research/urteil-methode.md) und [Urteile ohne API-Schlüssel](docs/research/rating-without-an-api-key.md) |

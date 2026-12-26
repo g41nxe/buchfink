@@ -1,109 +1,103 @@
-"""Nimmt die Screenshots der README auf.
+"""Nimmt die Bilder der README auf, hell und dunkel, Telefon und Schreibtisch.
 
-    uv run python scripts/make_screenshots.py vorschlaege
-    uv run python scripts/make_screenshots.py buchseite
-    uv run python scripts/make_screenshots.py watchlist
+    uv run python scripts/make_screenshots.py
+    uv run python scripts/make_screenshots.py --book 155 --find overdrive:123
 
-Voraussetzung: die Oberfläche läuft (``uv run python -m ebook_watchlist.web``).
+Voraussetzung: die Oberfläche läuft (``uv run ebw serve``, Port 8437). Die
+Bilder zeigen die **echte** Oberfläche mit den echten Daten; ändert sich eine
+Seite, sind sie mit einem Befehl neu gemacht. Es wird nur gelesen, nie geklickt.
 
-Gebaut statt erzeugt: jede Szene ist eine eigene HTML-Datei unter
-``scripts/``, aufgenommen wird sie mit dem Chrome, der ohnehin auf dem
-Rechner liegt. Kein Playwright, kein Browser-Download — eine neue
-Abhängigkeit für ein paar Bilder wäre teurer als der Nutzen.
-
-Das Bild zeigt die **echte** Oberfläche mit den echten Daten. Es ist damit
-immer so aktuell wie der letzte Aufruf dieses Skripts, und ändert sich die
-Seite, ist es mit einem Befehl neu gemacht.
+Aufgenommen mit demselben Playwright, das die Browser-Tests benutzen, und im
+Browser nach WebP gewandelt — eine Bildbibliothek nur dafür wäre zu viel.
 """
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-import urllib.request
+import argparse
+import base64
+import re
 from pathlib import Path
 
-WURZEL = Path(__file__).resolve().parent.parent
+from playwright.sync_api import Browser, Error, Page, Playwright, sync_playwright
 
-#: Name -> (Szene, Ziel, Seite der Oberflaeche, Breite, Hoehe).
-#: Eine Szene je Bild, weil jede Seite eine andere Hoehe braucht; das
-#: Fensterbild drumherum ist dasselbe.
-SZENEN = {
-    "vorschlaege": ("vorschlaege.html", "vorschlaege.png", "/vorschlaege", 1600, 900),
-    "buchseite": ("buchseite.html", "buchseite.png", "/book/47", 1600, 1160),
-    "watchlist": ("watchlist.html", "watchlist.png", "/watchlist", 1600, 900),
+TARGET = Path(__file__).resolve().parent.parent / "docs" / "bilder" / "readme"
+
+#: Ansicht -> (Breite, Höhe, Maßstab). Doppelt aufgenommen, halb so groß gezeigt.
+VIEWS = {"telefon": (390, 844, 2), "desktop": (1100, 690, 2)}
+#: Welche Seite es in welcher Ansicht gibt. Aufnehmen nur mit der eigenen
+#: Fassung des Vokabulars (`EBW_VOCABULARY_DIR`, #59): Urteil und Profil nennen
+#: die Merkmale beim Namen.
+SHOTS = {
+    "telefon": ("home", "vorschlaege", "fund", "profil"),
+    "desktop": ("home", "vorschlaege", "fund", "profil", "watchlist", "buch"),
 }
+#: Hier beginnt das Bild, nicht am Seitenanfang: das Urteil steht weiter unten.
+FROM = {"fund": "h2:has-text('Bewertung')", "watchlist": "text=Reihen, denen du folgst"}
 
-#: Die Klammern in "ProgramFiles(x86)" sind kein gueltiger Formatname —
-#: deshalb die Umgebungsvariablen einzeln nachschlagen statt zu formatieren.
-ORTE = (
-    ("ProgramFiles", r"Google\Chrome\Application\chrome.exe"),
-    ("ProgramFiles(x86)", r"Google\Chrome\Application\chrome.exe"),
-    ("LOCALAPPDATA", r"Google\Chrome\Application\chrome.exe"),
-    ("ProgramFiles", r"Microsoft\Edge\Application\msedge.exe"),
-    ("ProgramFiles(x86)", r"Microsoft\Edge\Application\msedge.exe"),
-)
+TO_WEBP = """async (png) => {
+  const image = new Image();
+  image.src = "data:image/png;base64," + png;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  return canvas.toDataURL("image/webp", 0.86).split(",")[1];
+}"""
 
 
-def browser() -> str:
-    for variable, rest in ORTE:
-        wurzel = os.environ.get(variable)
-        if not wurzel:
-            continue
-        pfad = Path(wurzel) / rest
-        if pfad.exists():
-            return str(pfad)
-    raise SystemExit("weder Chrome noch Edge gefunden")
-
-def oberflaeche_laeuft(seite: str) -> bool:
-    """Sonst zeigt das Bild einen leeren Rahmen — und das fiele erst auf,
-    wenn es schon in der README steht."""
+def _browser(play: Playwright) -> Browser:
+    """Chromium, wenn Playwright eins hat, sonst das installierte Edge."""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:8439{seite}", timeout=5) as antwort:
-            return antwort.status == 200
-    except OSError:
-        return False
+        return play.chromium.launch()
+    except Error:
+        return play.chromium.launch(channel="msedge")
 
 
-def main(argumente: list[str] | None = None) -> int:
-    name = (argumente or sys.argv[1:] or ["buchseite"])[0]
-    if name not in SZENEN:
-        print(f"unbekannte Szene {name!r} — bekannt: {', '.join(SZENEN)}", file=sys.stderr)
-        return 2
-    szene_datei, ziel_datei, seite, BREITE, HOEHE = SZENEN[name]
-    SZENE = WURZEL / "scripts" / szene_datei
-    ZIEL = WURZEL / "docs" / "bilder" / ziel_datei
+def _best_find(page: Page, base: str) -> str:
+    """Der erste Vorschlag — sortiert wird nach Übereinstimmung."""
+    page.goto(f"{base}/suggestions?sort=stars")
+    hit = re.search(r'href="(/discovery/[^"/]+/[^"/]+)"', page.content())
+    if hit is None:
+        raise SystemExit("kein Vorschlag da — die Fundseite braucht einen (--find)")
+    return hit.group(1)
 
-    if not oberflaeche_laeuft(seite):
-        print(
-            f"Die Oberfläche antwortet nicht auf http://127.0.0.1:8439{seite} — erst "
-            "'uv run python -m ebook_watchlist.web --port 8439' starten.",
-            file=sys.stderr,
-        )
-        return 1
 
-    ZIEL.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(  # noqa: S603 - fester Befehl, keine Nutzereingabe
-        [
-            browser(),
-            "--headless=new",
-            "--disable-gpu",
-            "--hide-scrollbars",
-            f"--window-size={BREITE},{HOEHE}",
-            # Zweifache Auflösung: das Bild wird in der README auf halbe
-            # Breite skaliert und ist damit auf jedem Bildschirm scharf.
-            "--force-device-scale-factor=2",
-            "--virtual-time-budget=4000",
-            f"--screenshot={ZIEL}",
-            SZENE.as_uri(),
-        ],
-        check=True,
-        capture_output=True,
-    )
-    print(f"{ZIEL}  ({ZIEL.stat().st_size // 1024} KB)")
-    return 0
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default="http://localhost:8437")
+    parser.add_argument("--book", help="Nummer des Buchs für die Buchseite", required=True)
+    parser.add_argument("--find", help="Fund für die Fundseite, als quelle:nummer")
+    options = parser.parse_args()
+
+    with sync_playwright() as play:
+        browser = _browser(play)
+        helper = browser.new_page()
+        find = (f"/discovery/{options.find.replace(':', '/')}" if options.find
+                else _best_find(helper, options.base))
+        paths = {"home": "/", "vorschlaege": "/suggestions", "fund": find, "profil": "/profile",
+                 "watchlist": "/watchlist", "buch": f"/book/{options.book}"}
+        for view, (width, height, scale) in VIEWS.items():
+            for scheme, word in (("light", "hell"), ("dark", "dunkel")):
+                context = browser.new_context(
+                    viewport={"width": width, "height": height}, device_scale_factor=scale,
+                    color_scheme=scheme, reduced_motion="reduce")
+                page = context.new_page()
+                for name in SHOTS[view]:
+                    page.goto(options.base + paths[name], wait_until="load")
+                    page.evaluate("document.fonts.ready")
+                    if name in FROM:
+                        page.locator(FROM[name]).first.evaluate(
+                            "h => window.scrollTo(0, h.getBoundingClientRect().top + scrollY - 90)")
+                    page.wait_for_timeout(400)
+                    shot = base64.b64encode(page.screenshot()).decode()
+                    data = base64.b64decode(helper.evaluate(TO_WEBP, shot))
+                    file = TARGET / f"{view}-{name}-{word}.webp"
+                    file.write_bytes(data)
+                    print(f"{file.name}  {len(data) // 1024} KB")
+                context.close()
+        browser.close()
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

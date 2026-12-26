@@ -1,85 +1,20 @@
 # Offene Punkte und was unterwegs schiefging
 
-Stand 2026-09-19, nach #10. Zwei Listen: **was noch nicht stimmt oder fehlt**, und
-**welche Behauptungen sich als falsch herausgestellt haben**. Die zweite ist
-die nützlichere — sie sagt, wo dieses Projekt zum Irrtum neigt.
-
-Die Tickets liegen in GitHub Issues (`gh issue list`); die älteren bis
-Ticket 56 in `.scratch/ebook-watchlist-phase2/issues/`, nicht im Repository.
+Stand 26.12.2026. Zwei Listen: **was noch fehlt**, und **welche Behauptungen
+sich als falsch herausgestellt haben**. Die zweite ist die nützlichere — sie
+sagt, wo dieses Projekt zum Irrtum neigt.
 
 ---
 
-## 1. Was fehlt oder noch nicht stimmt
+## 1. Was noch fehlt
 
-### Das Bewertungstor: 109 echte Urteile (Ticket 27)
+Offenes steht in den [GitHub Issues](https://github.com/g41nxe/buchfink/issues),
+nicht hier: eine zweite Liste veraltet. Bis zum 19.09.2026 stand sie an dieser
+Stelle; was davon übrig war, galt dem alten Urteil und ist mit ADR 33 überholt.
 
-Gelaufen, gegen Profilversion 2, über die lokal angemeldete
-Claude-Code-Installation — ein Schlüssel wurde nicht gebraucht.
-
-| | |
-|---|---|
-| Verteilung | 5★ ×1, 4★ ×11, 3★ ×14, 2★ ×39, 1★ ×24, 0★ ×20 |
-| Sicherheit | belegt 41, teils 67, vermutet 1 |
-| zurückgehalten (unter 3, nicht `vermutet`) | 83 |
-| trotz Unsicherheit gezeigt | 0 |
-
-**Das Tor unterscheidet.** Es bewertet nicht alles gleich, und die Spitze ist
-dünn besetzt statt großzügig: ein einziger Fünfsterner (*Macbeth*, Jo Nesbø)
-unter 109. Als Kontrolle bekam *Die Verlorenen* — vom Leser gelesen und
-gemocht — 4 von 5. Die Skala trägt also oben und die Regale sind wirklich dünn.
-
-**Liest das Modell die Gewichtung aus der Prosa?** Nach Durchsicht
-zurückgehaltener Begründungen: ja. Sie nennen die Achsen beim Namen, in der
-Reihenfolge des Profils, und sie unterscheiden **belegt von erschlossen** —
-zu *Katz und Maus* steht ausdrücklich, dass der Reihenzusammenhang
-„erschlossen (nicht im Klappentext belegt)" ist. Zu *Die atmenden Schächte
-von Lugau*: „Ensemble statt einer Stimme" und „der Klappentext *listet*
-Jahreszahlen, Schächte, Spinnmühle — erklärte statt erzählter Welt".
-
-Damit bleibt **ADR 21 bei seiner Ablehnung eines Ableitungsschritts**: die
-Achsen aus der Prosa maschinell zu extrahieren wäre eine Lösung für ein
-Problem, das die Messung nicht zeigt.
-
-Zwei Einschränkungen, die dazugehören:
-
-- **Das Tor selbst hat im Lauf noch nichts entschieden.** Alle 109 Urteile
-  stammen aus `ebw rate` (dem Rückstandsweg). Der Lauf sieht nur
-  Erstsichtungen, und die Regale waren abgegrast — der scharfe Lauf erzeugte
-  null Deltas. Geprüft ist damit der Bewertungsweg, nicht `_decide`.
-- **Die Regel „ab `teils` darf zurückgehalten werden" hat nie gegriffen.**
-  Das einzige `vermutet` liegt *über* der Schwelle. Das Sicherheitsventil,
-  das ein unsicheres Urteil davon abhält, ein Buch zu verstecken, ist bisher
-  Theorie — 1 von 109.
-
-### Mit #10 geschlossen (19.09.2026)
-
-- **Die DNB ist angebunden** — und ihre Auskunft wird jetzt auch benutzt:
-  - **Sprache.** Ein Fund, den die DNB ausdrücklich in einer anderen Sprache
-    führt als im Profil (`languages`, voreingestellt `ger`), kommt nicht in
-    den Stapel und kostet kein Urteil. Unbekannt gilt nie als fremd.
-  - **Reihe und Band** landen in leeren Feldern am Buch und stehen im Kopf der
-    Buchseite.
-- **Titelbild:** ein neues ersetzt das vorhandene nur, wenn es mehr Bildpunkte
-  hat, gemessen am Dateikopf. Vier von 24 Büchern saßen auf 200 Pixeln fest.
-- **Ein Modellurteil trägt seinen Weg** (`via`: Lauf, Rückstand, Buchseite).
-  Erst damit lässt sich messen, ob das Tor im Lauf etwas entscheidet.
-- **Gestrichen:** das Ziel „Testsuite unter zehn Sekunden“ (unabhängige Tests
-  sind mehr wert als die halbe Minute) und die Frage nach der DNB-Frequenz
-  (50 je Lauf mit Pausen, harter Halt bei 429, bisher keine Abweisung).
-- **Die Bildrechte beim Shop** verantwortet der Betreiber selbst; keine offene
-  Aufgabe des Werkzeugs.
-
-### Mit Ticket 23 geschlossen
-
-- **Schreibweisen auf der Buch-Zeile.** `find_or_create_book` behält jetzt die
-  bessere Schreibweise **derselben** Person; ein anderer Name bleibt liegen.
-  *Cold Eternity* und *Providence* heißen wieder `S.A. Barnes` und `Max Barry`.
-- **Alpine.** Es wird geladen und trägt den Fall, den ADR 20 selbst nennt: der
-  Vorschlagsstapel zählt, was angehakt ist, und kennt "alle" und "keine".
-- **`CONTEXT.md`.** Bewertungstor, Urteil (mit Herkunft), Maßstab und
-  Fund stehen im Glossar.
-- **Der `dismissals`-Befehl** achtet den Quellen-Schalter. Was ohne Anfrage
-  geht, geht weiter; der Rest wird gemeldet statt still zu scheitern.
+Eine Lücke, die man kennen sollte, bevor man einen Klon ausprobiert: das
+Vokabular der Merkmale liegt wegen einer offenen Lizenzfrage nicht im Repository
+(#59). Ohne es gibt es keine Sterne.
 
 ---
 
@@ -155,6 +90,25 @@ nichts fehlte: eine ungenutzte Abhängigkeit sieht aus wie eine benutzte.
 Buch-Eintrag legte der einmalige Auflöser aus `dismissed.yaml` an, und
 `find_or_create_book` überschrieb nie etwas. Die Regel dafür lag seit Ticket 16
 ungenutzt in `cleaning.py`.
+
+### Im Dezember dazugekommen
+
+**„Der Test ist wacklig.“** Er war es nicht. Ein Browser-Test fiel in der CI
+sechsmal durch, lokal nie, und bekam deshalb den Stempel „flaky“. Gemessen an
+der Stelle, an der es passiert, schlug er 25 von 25 Mal an: ein langer Dateipfad
+in einem Hinweis brach nicht um und schob die Seite zur Seite — nur dort, wo
+kein Vokabular liegt, und erst nach zwei Sekunden.
+
+**„Ein exakter Treffer ist ein sicherer Treffer.“** *Dune* wurde Band 6. Dessen
+Originaltitel steht als „Chapterhouse - Dune“ im Katalog, und das Stück hinter
+dem Strich passte exakt.
+
+**„0 von 5 Bänden.“** Gezählt wurden Ausgaben, nicht Bände: *Koma* zweimal, eine
+Sammelausgabe extra — und Band 1, den keine Quelle nannte, fehlte wortlos.
+
+**„Hat die Bibliothek nur das Hörbuch, nehmen wir das.“** Der Rückfall gab dem
+Buch die ISBN des Hörbuchs, und das E-Book kam als neuer Band noch einmal auf
+die Watchlist.
 
 ### Fehler in ausgeliefertem Code
 

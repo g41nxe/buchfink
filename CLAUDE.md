@@ -25,6 +25,11 @@ ohne den Code zu lesen.
 - Oberfläche: `uv run ebw serve` (Port 8437, mit Hintergrunddienst; `ebw web` ohne
   ihn — dann bleiben Läufe und Steckbriefe liegen). Die statischen
   Dateien vorher einmal mit `uv run python -m ebook_watchlist.web.build` bauen.
+- Vokabular (#59): es gilt die **eigene Fassung** `vocabulary/eigen/`, ohne
+  NoveList-Herkunft; `ebw serve` lokal deshalb mit
+  `EBW_VOCABULARY_DIR=vocabulary/eigen`. Merkmale daraus dürfen in Bildern und
+  Texten stehen. `vocabulary/` bleibt ignoriert, bis #59 geschlossen ist; die
+  alte Fassung daneben kommt nie ins Repository.
 - Projekteigene Skills liegen in `.agents/skills/` (`buch-bewerten` ruft
   `ebw judge` auf; der Code urteilt, der Skill liest vor;
   `stimmungsbild-und-zeichen` legt Stimmungsbilder und Familienzeichen über
