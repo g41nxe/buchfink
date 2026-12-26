@@ -188,3 +188,31 @@ def test_the_title_names_the_series_in_two_forms(title, subtitle, expected) -> N
 ])
 def test_what_is_not_a_series_witness(title, subtitle) -> None:
     assert series_from_title(title, subtitle) is None
+
+
+@pytest.mark.parametrize(("title", "series"), [
+    ("Die Akademie der Götter, 12", "Die Akademie der Götter"),
+    ("Frau Honig 3: Wenn der Wind weht", "Frau Honig"),
+    ("Dreaming Back to You (»Back to You«-Reihe 3)", "»Back to You«-Reihe"),
+    ("Die Hüter der flüsternden Schlüssel (2). Ruf des Magitoriums",
+     "Die Hüter der flüsternden Schlüssel"),
+    ("Wasser - Die Elemente der Magie 3", "Die Elemente der Magie"),
+])
+def test_a_number_right_after_the_series_name_is_the_volume(title: str, series: str) -> None:
+    """Eine nackte Zahl im Titel zählt nicht — außer sie steht hinter dem Namen
+    der Reihe, den die Quelle selbst nennt (26.12.2026)."""
+    assert NOBODY(find(title, series=series))
+
+
+@pytest.mark.parametrize(("title", "series"), [
+    ("Die Hüter der flüsternden Schlüssel (1). Verlorene Magie",
+     "Die Hüter der flüsternden Schlüssel"),
+    ("Die 12 Häuser der Magie-Trilogie", "Die 12 Häuser der Magie"),
+    ("Oktoberrevolution 1967", "Memoranda"),
+    ("Babel-17", "Carcosa"),
+    ("Metro 2033", "Metro"),
+    ("Station 11", None),
+    ("Zwölf Nächte", "Zwölf Nächte"),
+])
+def test_other_numbers_are_no_volume(title: str, series: str | None) -> None:
+    assert not NOBODY(find(title, series=series))

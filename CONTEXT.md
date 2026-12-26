@@ -180,7 +180,8 @@ the title names it with a word („Band 2"), or the subtitle ends in a number
 („Bobby Dollar 2"). In that order; like the Page Count, a volume a Source names
 holds for every Source with the same ISBN, and where DNB and OverDrive
 disagree, the DNB wins. A bare number at the end of
-a title does not count — *Station 11* is a standalone. Not suggested, like a
+a title does not count — *Station 11* is a standalone — unless it follows the
+name the Source itself gives the series (*Die Akademie der Götter, 12*). Not suggested, like a
 short story or a book in another language: the reader does not start in the
 middle of a series. Two exceptions, both from the old reading profile: an author
 she follows, and a series she already has a book of. Filtered before the Gate,

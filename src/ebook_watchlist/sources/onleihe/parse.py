@@ -335,6 +335,19 @@ def _medium_and_recording(card: Candidate) -> tuple[Medium, Recording | None]:
     return Medium.AUDIOBOOK, recording_of(card.title, card.subtitle)
 
 
+def _card_volume(card: Candidate) -> str | None:
+    """Der Band aus dem Untertitel der Karte.
+
+    Er steht im letzten Abschnitt („Roman - Die sieben Schwestern 7", „Die
+    Schattenschwester Band 3"); manchmal ist er der ganze Untertitel („7").
+    """
+    subtitle = (card.subtitle or "").strip()
+    if re.fullmatch(r"\d{1,2}", subtitle):
+        return subtitle
+    number = volume_of(subtitle.split(" - ")[-1])
+    return str(number) if number else None
+
+
 def _card_available(card: Tag) -> bool | None:
     """Frei oder verliehen, nach der Karte (#74).
 
@@ -485,6 +498,7 @@ def parse_list(
                 author=_natural_author(card.author),
                 match_reason=MatchReason.GENRE_CATEGORY,
                 category=onleihe_list.name,
+                series_index=_card_volume(card),
                 isbn=isbn.group(1) if isbn else None,
                 medium=medium,
                 recording=recording,
@@ -519,7 +533,7 @@ def series_volumes(
 ) -> list[Observation]:
     """Die Karten einer Reihenliste als Bände: E-Books, auch verliehene.
 
-    Der Band steht im Untertitel der Karte („Roman - Die sieben Schwestern 7").
+    Den Band liest `_card_volume` aus dem Untertitel.
     """
     volumes = []
     for card in parse_search_results(html, base) or []:
@@ -528,8 +542,6 @@ def series_volumes(
             continue
         isbn = _COVER_ISBN.search(card.cover_url or "")
         medium, recording = _medium_and_recording(card)
-        # „Roman - Die sieben Schwestern 7": der Band steht im letzten Abschnitt.
-        number = volume_of((card.subtitle or "").split(" - ")[-1])
         volumes.append(
             Observation(
                 source=source,
@@ -544,7 +556,7 @@ def series_volumes(
                 cover_url=card.cover_url,
                 url=card.url,
                 series=series,
-                series_index=str(number) if number else None,
+                series_index=_card_volume(card),
             )
         )
     return volumes
@@ -591,6 +603,7 @@ def author_finds(
                 title=plain_title(card.title) if medium is Medium.AUDIOBOOK else card.title,
                 author=name,
                 match_reason=MatchReason.PROFILE_AUTHOR,
+                series_index=_card_volume(card),
                 isbn=isbn.group(1) if isbn else None,
                 medium=medium,
                 recording=recording,

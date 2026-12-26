@@ -743,6 +743,13 @@ def _an_observation_knows_its_medium(connection: Connection) -> None:
         add_column(connection, "observation", "recording", "TEXT")
 
 
+def _an_observation_knows_its_volume(connection: Connection) -> None:
+    """Der Band, wie ihn die Quelle nennt — auch bei Funden ohne ISBN, für die
+    es keinen Eintrag in ``series_entry`` geben kann (26.12.2026)."""
+    if _has_table(connection, "observation"):
+        add_column(connection, "observation", "series_index", "TEXT")
+
+
 def _a_series_knows_its_wikidata_item(connection: Connection) -> None:
     """Die Reihe merkt sich ihre Q-Nummer bei Wikidata — daher kommt ihre
     Bandliste (ADR 45). Die Tabelle ``wikidata_record`` legt ``create_all`` an."""
@@ -895,6 +902,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     _childrens_books_get_their_genre,
     _a_series_knows_its_wikidata_item,
     _an_observation_knows_its_medium,
+    _an_observation_knows_its_volume,
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)

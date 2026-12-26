@@ -108,6 +108,9 @@ class ObservationRow(Base):
     #: dem 25.12.2026 gesehen wurde: gesucht wurden bis dahin nur Bücher.
     medium: Mapped[str | None] = mapped_column(String, nullable=True)
     recording: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: Der Band, wie ihn die Quelle nennt. Zur ISBN steht er in
+    #: ``series_entry``; vielen Hörbüchern fehlt die ISBN (26.12.2026).
+    series_index: Mapped[str | None] = mapped_column(String, nullable=True)
     observed_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
     # Serves the max-id-per-item lookup that every diff starts with.
@@ -752,6 +755,7 @@ def _to_observation(row: ObservationRow) -> Observation:
         subtitle=row.subtitle,
         isbn=row.isbn,
         series=row.series,
+        series_index=row.series_index,
         author=row.author,
         watchlist_key=row.watchlist_key,
         book_id=row.book_id,

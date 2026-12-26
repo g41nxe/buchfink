@@ -296,6 +296,7 @@ class RunsMixin(StoreCore):
                     medium=str(obs.medium),
                     recording=str(obs.recording) if obs.recording else None,
                     series=obs.series,
+                    series_index=obs.series_index,
                     observed_at=obs.observed_at or observed_at,
                 )
                 for obs in observations

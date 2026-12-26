@@ -11,9 +11,10 @@ Wie Sprache und KI-Autorschaft eine Frage der Form, nicht des Geschmacks:
 der Lauf filtert vor dem Tor, damit ein Folgeband keinen Steckbrief kostet,
 der Stapel beim Anzeigen. Beide fragen hier.
 
-**Drei Zeugen.** Die DNB nennt den Band zur ISBN („Immerkalt" ist Band 3
+**Die Zeugen.** Die DNB nennt den Band zur ISBN („Immerkalt" ist Band 3
 der Immermorde), OverDrive in seiner Trefferliste (#83), und der Titel oft
-selbst („Otherland. Band 2", Untertitel „Bobby Dollar 2"). Was zur ISBN
+selbst („Otherland. Band 2", Untertitel „Bobby Dollar 2") — oder eine Zahl
+gleich hinter dem Namen der Reihe („Frau Honig 3"). Was zur ISBN
 gespeichert ist, ist schon nach Herkunft entschieden (ADR 35). Ohne Zeugen ist
 nichts ein Folgeband.
 """
@@ -110,6 +111,33 @@ def series_from_title(title: str | None, subtitle: str | None) -> tuple[str, str
     return None
 
 
+#: Was zwischen dem Namen der Reihe und der Bandnummer stehen darf.
+_BEFORE_THE_NUMBER = frozenset({"reihe", "serie", "trilogie", "saga", "zyklus",
+                                "band", "bd", "teil", "buch", "folge"})
+
+
+def volume_after_name(title: str, series: str) -> int | None:
+    """Der Band, wenn im Titel hinter dem Namen seiner Reihe eine kleine Zahl steht.
+
+    „Die Akademie der Götter, 12", „Dreaming Back to You (»Back to You«-Reihe
+    3)". Eine nackte Zahl allein sagt nichts („Station 11"); hinter dem Namen,
+    den die Quelle selbst als Reihe nennt, ist sie der Band.
+    """
+    words = re.findall(r"\w+", title.casefold())
+    name = re.findall(r"\w+", series_key(series))
+    if not name:
+        return None
+    for start in range(len(words) - len(name)):
+        if words[start:start + len(name)] != name:
+            continue
+        rest = words[start + len(name):]
+        while rest and rest[0] in _BEFORE_THE_NUMBER:
+            rest = rest[1:]
+        if rest and re.fullmatch(r"\d{1,2}", rest[0]):
+            return int(rest[0])
+    return None
+
+
 def _witness(name: str, volume: str) -> tuple[str, str] | None:
     name = name.strip(" -–:,")
     if not name or _NAME_ENDS_IN_NUMBER.search(name):
@@ -185,6 +213,8 @@ class MidSeries:
             # Im Titel nur mit Wort: „Station 11" ist ein Einzelband. Im
             # Untertitel steht die Reihe mit Nummer („Bobby Dollar 2").
             volume = named_volume(observation.title or "")
+        if volume is None and observation.series:
+            volume = volume_after_name(observation.title or "", observation.series)
         if volume is None and observation.subtitle:
             volume = volume_of(observation.subtitle)
         if volume is None or volume <= 1:

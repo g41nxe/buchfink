@@ -526,3 +526,15 @@ def test_the_migration_knows_every_shelf_beam_translates() -> None:
     from ebook_watchlist.sources.beam.selectors import GENRES
 
     assert set(GENRES.values()) <= set(THEME_SHELVES)
+
+
+def test_an_observation_learns_its_volume(tmp_path: Path) -> None:
+    path = tmp_path / "s.db"
+    Store(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute("ALTER TABLE observation DROP COLUMN series_index")
+        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION - 1}")
+
+    Store(path)
+
+    assert "series_index" in columns(path, "observation")

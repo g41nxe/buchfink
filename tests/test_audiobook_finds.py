@@ -8,6 +8,7 @@ das Hörbuch als Option daneben.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -298,8 +299,6 @@ def decide(db: Store, kind: str, key: str = "onleihe:a177", **options) -> int:
 
 def numbered(**changes) -> Observation:
     """Die Nummer des Funds ist die in seiner Adresse, wie bei den Quellen."""
-    from dataclasses import replace
-
     return replace(find(**changes), source_item_id="177")
 
 
@@ -419,8 +418,6 @@ def test_the_verdict_goes_with_the_find(db: Store, monkeypatch) -> None:
 def test_the_picture_goes_with_the_find_until_a_book_has_one(db: Store, data_dir: Path) -> None:
     """Quadratisch ist besser als nichts, aber ein Buchbild löst es immer ab —
     auch ein kleineres."""
-    from dataclasses import replace
-
     from ebook_watchlist import covers
 
     folder = paths.covers_dir()
@@ -467,8 +464,6 @@ def test_a_decision_is_no_search(db: Store) -> None:
 
 
 def test_watching_a_series_leaves_audiobooks_out(db: Store) -> None:
-    from dataclasses import replace
-
     from ebook_watchlist.catalog import series_watch
 
     volumes = [replace(o, series="Harry Hole", series_index="10") for o in (find(), book())]
@@ -484,3 +479,38 @@ def test_a_bundle_finds_the_book_not_its_audiobook(db: Store) -> None:
     seen(db, find())
 
     assert set(db.title_index("test").values()) == {BOOK}
+
+
+# --- der Band eines Hörbuchs (26.12.2026) ------------------------------------------
+
+
+def test_the_volume_survives_without_an_isbn(db: Store) -> None:
+    """„A Shining Rise" ist laut OverDrive Band 2; ohne ISBN gab es keinen Ort,
+    an dem der Band stehen blieb, und der Stapel hielt es für einen Einstieg."""
+    seen(db, replace(find(isbn=None, title="A Shining Rise"), author="Marie Lu",
+                     series="Skyhunter", series_index="2"))
+
+    assert pile(db).items == ()
+    assert (1, "mitten in einer Reihe") in pile(db).hidden
+
+
+def volumes_on(name: str) -> dict[str, str | None]:
+    """Titel → Band einer Aufnahme, in der alles frei ist."""
+    page = fixture(name).replace("Voraussichtlich verfügbar ab:", "Verfügbar")
+    everything = onleihe.OnleiheList("x", "Liste", fiction_only=False)
+    return {o.title: o.series_index for o in onleihe.parse_list(page, everything)}
+
+
+def test_the_onleihe_names_the_volume_in_the_subtitle() -> None:
+    volumes = volumes_on("onleihe/search-hits.html")
+
+    assert volumes["Die Schattenschwester"] == "3"
+    assert volumes["Die verschwundene Schwester"] == "7"
+    assert volumes["Das Mädchen aus Yorkshire"] is None
+
+
+def test_a_subtitle_that_is_only_a_small_number_is_the_volume() -> None:
+    volumes = volumes_on("onleihe/category-list.html")
+
+    assert volumes["Caldera"] == "7"
+    assert volumes["Die Kälte"] is None
