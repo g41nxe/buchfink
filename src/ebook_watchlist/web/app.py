@@ -529,8 +529,7 @@ def create_app() -> FastAPI:
         # verschwände mit dem Filter die Möglichkeit, ihn zu wechseln.
         series_choices = watchlist.series_choices(rows)
         medium_choices = watchlist.medium_choices(rows)
-        # Ein unbekannter Typ filtert nichts, wie eine unbekannte Reihenfolge.
-        wanted = Medium(medium) if medium in set(Medium) else None
+        wanted = _wanted_medium(medium)
         if series is not None:
             rows = [e for e in rows if e.series is not None and e.series.id == series]
         if wanted is not None:
@@ -745,6 +744,11 @@ def create_app() -> FastAPI:
         einer Entscheidung soll man dort stehen, wo man sie getroffen hat.
         """
         return "/" if target == "/" else "/watchlist"
+
+    def _wanted_medium(value: str) -> Medium | None:
+        """Der Filter nach Typ. Ein unbekannter filtert nichts, wie eine
+        unbekannte Reihenfolge."""
+        return Medium(value) if value in set(Medium) else None
 
     def _media(answer: str) -> tuple[Medium, ...]:
         """Die Antwort auf „Was hast du davon?" (ADR 46)."""
@@ -1314,6 +1318,7 @@ def create_app() -> FastAPI:
         sort: str = "",
         old_reason: str = Query("", alias="anlass"),
         old_sort: str = Query("", alias="sortiert"),
+        medium: str = "",
     ) -> HTMLResponse:
         # `anlass` ist der alte Name des Filters (#57), `sortiert` der der
         # Sortierung (#70); eine Adresse als Lesezeichen führt weiter zum
@@ -1330,12 +1335,14 @@ def create_app() -> FastAPI:
                 status_code=500,
             )
         order, chosen = sorting.chosen(sorting.SUGGESTIONS, sort)
+        wanted = _wanted_medium(medium)
         pile = triage.pending(
             _store_for(paths.db_path()),
             settings,
             reason=reason or None,
             sort=order.slug,
             limit=settings.suggestions_shown,
+            medium=wanted,
         )
         return TEMPLATES.TemplateResponse(
             request,
@@ -1345,6 +1352,7 @@ def create_app() -> FastAPI:
                 "asset_version": asset_version(),
                 **_pile_rows(pile, portrait_jobs),
                 "reason": reason,
+                "medium": wanted or "",
                 "orders": sorting.SUGGESTIONS,
                 "sort": order.slug,
                 # Das Formular schickt es mit, damit die Entscheidung in
@@ -1352,16 +1360,13 @@ def create_app() -> FastAPI:
                 "chosen": chosen,
                 # Ein Filter wirft die Sortierung nicht weg und umgekehrt.
                 "links": {
-                    "all": _link("/suggestions", sort=chosen),
-                    "profile_author": _link(
-                        "/suggestions", reason="profile_author", sort=chosen
-                    ),
-                    "genre_category": _link(
-                        "/suggestions", reason="genre_category", sort=chosen
-                    ),
-                    "library_list": _link(
-                        "/suggestions", reason=triage.LIBRARY_LIST, sort=chosen
-                    ),
+                    "everything": _link("/suggestions", sort=chosen),
+                    "all": _link("/suggestions", sort=chosen, medium=wanted or ""),
+                    **{
+                        origin: _link("/suggestions", reason=origin, sort=chosen,
+                                      medium=wanted or "")
+                        for origin in ("profile_author", "genre_category", triage.LIBRARY_LIST)
+                    },
                 },
             },
         )
@@ -1372,6 +1377,7 @@ def create_app() -> FastAPI:
         shown: list[str] = _SHOWN,
         reason: str = Form(""),
         sort: str = Form(""),
+        medium: str = Form(""),
     ) -> HTMLResponse:
         """Die nächsten zehn Vorschläge, angehängt unter die sichtbaren (#115).
 
@@ -1387,6 +1393,7 @@ def create_app() -> FastAPI:
             reason=reason or None,
             sort=order.slug,
             skip=frozenset(shown),
+            medium=_wanted_medium(medium),
         )
         return TEMPLATES.TemplateResponse(
             request,
@@ -1402,6 +1409,8 @@ def create_app() -> FastAPI:
         sort: str = Form(""),
         back: str = Form("/suggestions"),
         old_sort: str = Form("", alias="sortiert"),
+        medium: str = Form(""),
+        media: str = Form(""),
     ) -> RedirectResponse:
         """Eine Entscheidung auf die Auswahl anwenden.
 
@@ -1420,7 +1429,8 @@ def create_app() -> FastAPI:
         sort = sort or old_sort  # der alte Name des Felds (#70)
         store = _store_for(paths.db_path())
         try:
-            triage.decide(store, load_settings(), keys, kind, now=datetime.now())
+            triage.decide(store, load_settings(), keys, kind, now=datetime.now(),
+                          media=_media(media) if media else None)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         # "buch" hieß der Rücksprung zur Buchseite bis #70; eine Seite, die
@@ -1442,13 +1452,16 @@ def create_app() -> FastAPI:
         # geordneten Liste als der, aus der man sie gewaehlt hat (#37).
         return RedirectResponse(
             _link(
-                "/suggestions", reason=reason, sort=sorting.OLD_SLUGS.get(sort, sort)
+                "/suggestions", reason=reason, sort=sorting.OLD_SLUGS.get(sort, sort),
+                medium=_wanted_medium(medium) or "",
             ),
             status_code=303,
         )
 
     @app.post("/suggestions/{source}/{item_id}/decide", response_class=HTMLResponse)
-    def triage_decide_one(source: str, item_id: str, kind: str = Form(...)) -> HTMLResponse:
+    def triage_decide_one(
+        source: str, item_id: str, kind: str = Form(...), media: str = Form("")
+    ) -> HTMLResponse:
         """Genau diesen einen Fund entscheiden (Issue #9).
 
         Eine eigene Route statt eines Knopfes im grossen Formular: die Seite
@@ -1466,6 +1479,7 @@ def create_app() -> FastAPI:
                 [f"{source}:{item_id}"],
                 kind,
                 now=datetime.now(),
+                media=_media(media) if media else None,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

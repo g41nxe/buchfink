@@ -146,6 +146,13 @@ def keys_of(observations: Iterable[Observation]) -> list[tuple[str, str]]:
     return [observation.key for observation in observations]
 
 
+def seed_scope(source: str, medium: Medium) -> str:
+    """Unter welchem Namen eine Quelle angesät ist. Hörbücher eigens (ADR 46):
+    die Autor:innen waren längst angesät, als sie dazukamen, und ihr erster
+    Durchgang hätte sonst die ganze Backlist gemeldet."""
+    return f"{source}:{medium}" if medium is Medium.AUDIOBOOK else source
+
+
 def suppress_unseeded_interests(
     deltas: Sequence[Delta],
     origin: Mapping[tuple[str, str], int],
@@ -173,5 +180,6 @@ def suppress_unseeded_interests(
         if delta.kind is not DeltaKind.FIRST_SEEN
         or delta.current.match_reason not in DISCOVERY_REASONS
         or origin.get(delta.current.key) is None
-        or (delta.current.source, origin[delta.current.key]) in seeded
+        or (seed_scope(delta.current.source, delta.current.medium),
+            origin[delta.current.key]) in seeded
     ]

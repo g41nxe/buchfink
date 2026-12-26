@@ -15,7 +15,7 @@ from datetime import datetime
 from .config import Settings
 from .dnb import Record
 from .http import RateLimited
-from .models import Observation
+from .models import Medium, Observation
 from .store import ENTRY_TRIGGER, Store
 
 
@@ -152,7 +152,9 @@ def _borrowed_pages(store: Store, settings: Settings, observations, sources):
     nur eine Quelle, die die ISBN schon gezeigt hat; gesucht wird nicht.
     """
     by_name = {source.name: source for source in sources}
-    lacking = {o.isbn: o for o in observations if o.pages is None and o.isbn}
+    # Ein Hörbuch hat keine Seiten, danach zu fragen lohnt nicht (ADR 46).
+    lacking = {o.isbn: o for o in observations
+               if o.pages is None and o.isbn and o.medium is not Medium.AUDIOBOOK}
     if not lacking or not by_name:
         return observations
     elsewhere = store.sightings_by_isbn(settings.slug, lacking)

@@ -4,6 +4,7 @@
    Zeile zeigen — wie `_watchlist_row.html` für die Watchlist. Erwartet `item`
    (ein `Suggestion`), `actions`, `icons` und `portrait_jobs_by_item`. #}
 {% from "_medium_sign.html" import medium_sign %}
+{% from "_source_icons.html" import audiobook_signs %}
 {% from "_book_row.html" import row %}
 {% from "_decisions.html" import decisions %}
 {% from "_verdict_stars.html" import verdict_stars %}
@@ -48,7 +49,9 @@
     {% endset %}
 
     {% set under_author %}
-    {# Vorn das Medium, dahinter die Quelle (`_medium_sign.html`). #}
+    {# Vorn das Medium, dahinter die Quelle (`_medium_sign.html`). Gibt es nur
+       das Hörbuch, steht seine Gruppe allein (ADR 46). #}
+    {% if item.medium == "book" %}
     {{ medium_sign() }}
     {# Der Weg zur Quelle, wie in der Watchlist-Zeile: Symbol in der Farbe
        der Quellenart, verlinkt, wenn es dort etwas zu sehen gibt. #}
@@ -63,6 +66,8 @@
     {% else %}
     <span class="text-soft"><svg class="i"><use href="#ic-shop"/></svg></span>
     {% endif %}
+    {% endif %}
+    {{ audiobook_signs(item.audiobooks, stop=true, beside=item.medium == "book") }}
     {# Andere Ausgaben desselben Werks (ADR 42): die Zeile vertritt das Werk. #}
     {% if item.also %}
     <span class="text-xs text-soft" title="{{ item.also | join(' · ') }}">auch als:
@@ -90,7 +95,8 @@
     {% set judge_button %}{% include "_judge_button.html" %}{% endset %}
 
     {% set row_actions %}
-    {{ decisions(item.source, item.source_item_id, actions, icons, extra=judge_button) }}
+    {{ decisions(item.source, item.source_item_id, actions, icons, extra=judge_button,
+                 ask_medium=item.title if item.audiobooks else none) }}
     {% endset %}
 
     {{ row(

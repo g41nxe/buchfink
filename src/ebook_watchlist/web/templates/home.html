@@ -8,6 +8,7 @@
 
 {% block content %}
 {% from "_medium_sign.html" import medium_sign %}
+{% from "_source_icons.html" import audiobook_signs %}
 {% from "_section.html" import section %}
 {% from "_hero.html" import hero with context %}
 {% from "_book_row.html" import row %}
@@ -129,6 +130,7 @@
       {% endset %}
 
       {% set under_author %}
+      {% if item.medium == "book" %}
       {{ medium_sign() }}
       {% if item.url %}
       <a href="{{ item.url }}" target="_blank" rel="noopener"
@@ -138,6 +140,8 @@
         <svg class="i"><use href="#ic-{{ 'lib' if item.source_category == 'library'
                                          else 'shop' }}"/></svg></a>
       {% endif %}
+      {% endif %}
+      {{ audiobook_signs(item.audiobooks, beside=item.medium == "book") }}
       {% endset %}
 
       {# Dasselbe Makro wie in den anderen drei Zeilen. Hier stand die
@@ -159,8 +163,8 @@
       <form method="post" action="/suggestions/decide" class="w-full sm:w-auto">
         <input type="hidden" name="keys" value="{{ item.key }}">
         <input type="hidden" name="back" value="/">
-        {{ decisions(item.source, item.source_item_id, actions, icons,
-                     submit=true) }}
+        {{ decisions(item.source, item.source_item_id, actions, icons, submit=true,
+                     ask_medium=item.title if item.audiobooks else none) }}
       </form>
       {% endset %}
 

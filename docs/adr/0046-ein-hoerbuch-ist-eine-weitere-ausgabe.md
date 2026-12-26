@@ -36,6 +36,24 @@ manchmal im Titel.
 - **Gemeinsam** bleiben Leseprofil, *Mag ich*, *Doof*, Sterne, Steckbrief,
   Autor:innen, Themen und Lesesprachen. Sie gelten der Geschichte.
 
+### Vorschläge aus Hörbüchern
+
+*Nachtrag vom 26.12.2026, beim Bauen von Schritt 4.*
+
+- **Keine zusätzliche Anfrage.** Die Onleihe zeigt beide Medien ohnehin auf
+  derselben Seite, OverDrive liefert sie in einer gemeinsamen Suche.
+- **Ein Werk, eine Zeile.** Gibt es Buch und Hörbuch, vertritt das Buch das
+  Werk, und das Hörbuch steht als Option daneben. Nur ohne Buch steht das
+  Hörbuch allein.
+- **Kein Fund ist das Hörbuch eines Buchs, zu dem sie schon etwas gesagt hat**:
+  auf der Watchlist ist es dort eine Option, besessene Bücher bietet der
+  Abschnitt unten an. Erkannt wird es an Autor:in und Titel, denn ein Hörbuch
+  trägt nie die ISBN des Buchs.
+- **Hörbücher säen für sich an.** Der erste Lauf meldet die vorhandenen nicht
+  im Tagesbericht; im Stapel stehen sie wie jeder andere Fund.
+- Entscheidet sie über einen Hörbuch-Fund, gilt das dem Buch. Es entsteht ohne
+  ISBN, und das Hörbuch wird seine Option.
+
 ### Die Fassung wird genannt, nicht gefiltert
 
 Ein Hörbuch ist ungekürzt, gekürzt, ein Hörspiel, oder die Quelle sagt es

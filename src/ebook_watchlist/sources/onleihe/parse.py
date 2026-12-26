@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup, Tag
 from ...matching.normalize import volume_of
 from ...models import Availability, MatchReason, Medium, Observation, Recording
 from ..base import SourceStructureError
-from ..recording import recording_of
+from ..recording import plain_title, recording_of
 from . import selectors as sel
 
 _INT = re.compile(r"\d+")
@@ -461,12 +461,12 @@ def parse_list(
     base: str = sel.BASE,
     source: str = "onleihe",
 ) -> list[Observation]:
-    """Die Karten einer Liste als Funde: E-Book, frei, bei gemischten Listen
-    nur Belletristik. Eine verliehene Karte trägt ihren Vermerk und fällt weg.
+    """Die Karten einer Liste als Funde: E-Book oder Hörbuch (ADR 46), frei, bei
+    gemischten Listen nur Belletristik. Eine verliehene Karte trägt ihren Vermerk und fällt weg.
     """
     found_items = []
     for card in parse_search_results(html, base) or []:
-        if card.medium not in media or card.available is False:
+        if card.medium not in (*media, *sel.AUDIO_ICONS) or card.available is False:
             continue
         if onleihe_list.fiction_only and not _FICTION.search(
             f"{card.subtitle or ''} {card.blurb or ''}"
@@ -481,7 +481,7 @@ def parse_list(
             Observation(
                 source=source,
                 source_item_id=item_id,
-                title=card.title,
+                title=plain_title(card.title) if medium is Medium.AUDIOBOOK else card.title,
                 author=_natural_author(card.author),
                 match_reason=MatchReason.GENRE_CATEGORY,
                 category=onleihe_list.name,
@@ -564,7 +564,8 @@ def author_finds(
     base: str = sel.BASE,
     source: str = "onleihe",
 ) -> list[Observation]:
-    """Die freien E-Books dieser Autorin auf einer Trefferseite (#74).
+    """Die freien E-Books und Hörbücher dieser Autorin auf einer Trefferseite
+    (#74, ADR 46). Beide stehen dort ohnehin nebeneinander.
 
     Nur, wo sie wirklich die Autorin ist: die Suche findet auch Nennungen im
     Klappentext oder als Übersetzerin.
@@ -573,7 +574,7 @@ def author_finds(
 
     funde = []
     for card in parse_search_results(html, base) or []:
-        if card.medium not in media or card.available is False:
+        if card.medium not in (*media, *sel.AUDIO_ICONS) or card.available is False:
             continue
         name = _natural_author(card.author)
         if not author_matches(author, name):
@@ -587,7 +588,7 @@ def author_finds(
             Observation(
                 source=source,
                 source_item_id=kennung,
-                title=card.title,
+                title=plain_title(card.title) if medium is Medium.AUDIOBOOK else card.title,
                 author=name,
                 match_reason=MatchReason.PROFILE_AUTHOR,
                 isbn=isbn.group(1) if isbn else None,

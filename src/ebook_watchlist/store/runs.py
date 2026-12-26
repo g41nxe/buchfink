@@ -22,6 +22,7 @@ from .rows import (
     WorkEntryRow,
     _file_audiobook_work,
     _file_bisac,
+    _file_found_audiobook_work,
     _file_series,
     _file_work,
 )
@@ -313,8 +314,11 @@ class RunsMixin(StoreCore):
                                      witness[1], "title")
                 if obs.isbn and session.get(WorkEntryRow, (obs.isbn, "title")) is None:
                     _file_work(session, obs.isbn, obs.author, obs.title, "title")
-                if obs.isbn and obs.book_id and obs.medium is Medium.AUDIOBOOK:
-                    _file_audiobook_work(session, obs.isbn, obs.book_id)
+                if obs.isbn and obs.medium is Medium.AUDIOBOOK:
+                    if obs.book_id:
+                        _file_audiobook_work(session, obs.isbn, obs.book_id)
+                    else:
+                        _file_found_audiobook_work(session, obs.isbn, obs.author, obs.title)
                 if obs.isbn and obs.bisac:
                     _file_bisac(session, obs.isbn, obs.source, obs.bisac)
             session.commit()

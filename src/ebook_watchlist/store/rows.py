@@ -9,6 +9,7 @@ Fachgebiet in den Nachbarmodulen.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -418,6 +419,15 @@ class AudiobookSearchRow(Base):
     source: Mapped[str] = mapped_column(String, primary_key=True)
     searched_at: Mapped[datetime] = mapped_column(DateTime)
     urls: Mapped[str] = mapped_column(String, default="[]")
+
+
+def item_id_in(url: str) -> str | None:
+    """Die Nummer eines Hörbuchs aus seiner Adresse: die längste Zahl darin.
+
+    ``…/media/4557004`` bei OverDrive, ``…mediaInfo,0-0-362400046-200-0…`` bei
+    der Onleihe. Gebraucht, um einen Fund an seiner Entscheidung zu erkennen.
+    """
+    return max(re.findall(r"\d+", url), key=len, default=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -990,6 +1000,34 @@ def _file_audiobook_work(session: Session, isbn: str, book_id: int) -> None:
         session.add(WorkEntryRow(isbn=isbn, origin="book", key=key))
     else:
         entry.key = key
+
+
+def _file_found_audiobook_work(
+    session: Session, isbn: str, author: str | None, title: str | None
+) -> None:
+    """Ein gefundenes Hörbuch gehört zum Werk des Buchs, das genauso heißt.
+
+    Zu einem Fund gibt es keine Buch-Zeile, die sie verbände. Nennt die DNB den
+    Originaltitel nur beim Buch, wären es sonst zwei Werke und zwei Vorschläge
+    (ADR 46). Bei jedem Lauf neu, denn das Buch taucht vielleicht später auf.
+    """
+    key = work_key(author, title)
+    if key is None:
+        return
+    session.flush()
+    twins = sorted(session.scalars(
+        select(WorkEntryRow.isbn).where(
+            WorkEntryRow.key == key, WorkEntryRow.origin == "title", WorkEntryRow.isbn != isbn)
+    ))
+    theirs = _work_keys(session, twins)
+    found = next((theirs[twin] for twin in twins if theirs[twin] != key), key if twins else None)
+    if found is None:
+        return
+    entry = session.get(WorkEntryRow, (isbn, "book"))
+    if entry is None:
+        session.add(WorkEntryRow(isbn=isbn, origin="book", key=found))
+    else:
+        entry.key = found
 
 
 #: Wessen Wort gilt, wenn mehrere das Werk einer ISBN nennen: das Buch, dem ein

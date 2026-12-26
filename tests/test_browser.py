@@ -284,6 +284,37 @@ def test_the_answer_survives_a_row_that_reloads(server: str, page) -> None:
     assert max(size) <= 0, size
 
 
+def test_the_pile_waits_for_the_answer(server: str, page) -> None:
+    """Im Stapel entscheidet htmx: gefragt wird vorher, Abbrechen lässt den
+    Fund stehen."""
+    from ebook_watchlist.config import load_settings
+    from ebook_watchlist.models import Availability, Medium
+    from ebook_watchlist.relations import media_of
+
+    store, slug = Store(paths.db_path()), load_settings().slug
+    run_id = store.start_run(slug, "test", NOW)
+    store.append(run_id, slug, [Observation(
+        source="onleihe", source_item_id="4711", title="Nur zu hören", author="Wer",
+        match_reason=MatchReason.PROFILE_AUTHOR, url="https://lib.invalid/media/4711",
+        availability=Availability.AVAILABLE, medium=Medium.AUDIOBOOK)], datetime.now())
+    store.finish_run(run_id, status="ok", delta_count=1, finished_at=NOW)
+
+    page.goto(server + "/suggestions")
+    row = page.locator("li", has_text="Nur zu hören").first
+    have = row.get_by_role("button", name="Hab ich")
+    dialog = page.locator("#medium-dialog")
+    have.click()
+    dialog.get_by_role("button", name="Abbrechen").click()
+    assert row.count() == 1 and not store.relations(slug, kind="owned")
+
+    have.click()
+    dialog.get_by_role("button", name="beides").click()
+    row.wait_for(state="detached")
+    relation, = store.relations(slug, kind="owned")
+    assert media_of(relation) == (Medium.BOOK, Medium.AUDIOBOOK)
+    _no_sideways_scroll(page)
+
+
 # --- hell und dunkel -------------------------------------------------------------
 
 

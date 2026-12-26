@@ -14,7 +14,7 @@ import pytest
 from conftest import overdrive_fixture as fixture
 from ebook_watchlist.config import WatchlistEntry
 from ebook_watchlist.matching import Confidence
-from ebook_watchlist.models import Availability, MatchReason
+from ebook_watchlist.models import Availability, MatchReason, Medium
 from ebook_watchlist.sources.base import SourceStructureError
 from ebook_watchlist.sources.overdrive import parse
 from ebook_watchlist.sources.overdrive.source import OverdriveSource, title_id_from_url
@@ -403,7 +403,8 @@ def lucky_day() -> str:
     return fixture("collection-lucky-day.json")
 
 
-def test_lucky_day_yields_german_fiction_ebooks_only() -> None:
+def test_lucky_day_yields_german_fiction_only() -> None:
+    """Und seit ADR 46 auch Hörbücher: „Achtsam morden" kommt als eins."""
     from ebook_watchlist.sources.overdrive.source import Collection
 
     discoveries = parse.parse_collection(
@@ -411,7 +412,10 @@ def test_lucky_day_yields_german_fiction_ebooks_only() -> None:
     )
 
     assert {f.title for f in discoveries} == {"Schaut, wie wir tanzen", "Der Hausmann",
-                                        "Steinernes Fleisch"}
+                                        "Steinernes Fleisch",
+                                        "Achtsam morden durch bewusste Ernährung"}
+    assert [f.title for f in discoveries if f.medium is Medium.AUDIOBOOK] == [
+        "Achtsam morden durch bewusste Ernährung"]
     for discovery in discoveries:
         assert discovery.match_reason is MatchReason.GENRE_CATEGORY
         assert discovery.category == "Lucky Day"
@@ -467,7 +471,7 @@ def test_the_run_collects_the_collection_next_to_the_watchlist(tmp_path, data_di
 
     discoveries = overdrive.collect(load_settings(), [], context)
 
-    assert len(discoveries) == 3
+    assert len(discoveries) == 4
     assert client.requests[0][0].endswith("/libraries/voebb/collections/1572172")
 
 

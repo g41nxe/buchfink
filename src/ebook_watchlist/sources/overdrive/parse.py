@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from ...models import Availability, MatchReason, Medium, Observation, Recording
 from ..base import SourceStructureError
-from ..recording import recording_of
+from ..recording import plain_title, recording_of
 from . import selectors as sel
 
 #: Dieselbe Pruefung wie bei den beiden anderen Quellen: eine ISBN-13 beginnt
@@ -181,14 +181,19 @@ def observation_of(
     reason: MatchReason,
     category: str | None = None,
     lucky_day: bool = False,
+    audiobooks: bool = False,
 ) -> Observation | None:
-    """Ein Titel als Fund: E-Book auf Deutsch, sonst nichts (#74).
+    """Ein Titel als Fund: E-Book auf Deutsch (#74), mit ``audiobooks`` auch
+    ein Hörbuch (ADR 46). Dessen Titel ist der des Buchs, die Fassung steht für
+    sich: „Koma (Ungekürzt)" wäre sonst ein anderes Werk.
 
     ``lucky_day``: es zählen die Lucky-Day-Exemplare, die ohne Wartezeit zu
     leihen sind, auch wenn die gewöhnlichen verliehen sind.
     """
     art = item.get("type")
-    if not isinstance(art, dict) or art.get("id") != sel.COLLECTION_TYPE:
+    kind = art.get("id") if isinstance(art, dict) else None
+    audio = kind == sel.AUDIOBOOK_TYPE
+    if kind != sel.COLLECTION_TYPE and not (audio and audiobooks):
         return None
     sprachen = {s.get("id") for s in item.get("languages") or [] if isinstance(s, dict)}
     if sel.COLLECTION_LANGUAGE not in sprachen:
@@ -208,9 +213,12 @@ def observation_of(
     return Observation(
         source=source,
         source_item_id=kennung,
-        title=titel,
+        title=plain_title(titel) if audio else titel,
         author=_text(item, "firstCreatorName"),
         match_reason=reason,
+        medium=Medium.AUDIOBOOK if audio else Medium.BOOK,
+        recording=recording_of(titel, _text(item, "subtitle"), _text(item, "edition"))
+        if audio else None,
         category=category,
         isbn=_isbn(item),
         availability=Availability.AVAILABLE if frei else Availability.UNAVAILABLE,
@@ -253,7 +261,8 @@ def _items(data: dict, what: str) -> list:
 def parse_collection(
     data: dict, collection: Collection, *, source: str = "overdrive"
 ) -> list[Observation]:
-    """Die Titel einer Sammlung als Funde: deutsch, E-Book, im Rahmen der Codes.
+    """Die Titel einer Sammlung als Funde: deutsch, im Rahmen der Codes, E-Book
+    oder Hörbuch.
 
     Ein Fund aus *Lucky Day* ist sofort ausleihbar — ohne Wartezeit, sieben
     Tage —, auch wenn die gewöhnlichen Exemplare verliehen sind: es zählen die
@@ -268,7 +277,7 @@ def parse_collection(
             continue
         fund = observation_of(
             item, source=source, reason=MatchReason.GENRE_CATEGORY,
-            category=collection.name, lucky_day=True,
+            category=collection.name, lucky_day=True, audiobooks=True,
         )
         if fund is not None:
             funde.append(fund)
@@ -276,7 +285,8 @@ def parse_collection(
 
 
 def parse_finds(
-    data: dict, *, source: str, reason: MatchReason, category: str | None = None
+    data: dict, *, source: str, reason: MatchReason, category: str | None = None,
+    audiobooks: bool = False,
 ) -> list[Observation]:
     """Die Treffer einer Suche als Funde — für Autor:innen und Themen (#74).
 
@@ -291,7 +301,8 @@ def parse_finds(
             c.startswith(FICTION_CODES) for c in codes
         ):
             continue
-        fund = observation_of(item, source=source, reason=reason, category=category)
+        fund = observation_of(item, source=source, reason=reason, category=category,
+                              audiobooks=audiobooks)
         if fund is not None:
             funde.append(fund)
     return funde

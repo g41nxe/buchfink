@@ -10,6 +10,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
 from ..catalog.series import SeriesOf
 from ..config import Settings
@@ -514,7 +515,14 @@ class SeriesChoice:
     count: int
 
 
-def medium_choices(entries: Sequence[Entry]) -> list[tuple[str, str, int]]:
+class _HasMedia(Protocol):
+    @property
+    def audiobooks(self) -> tuple[AudiobookOffer, ...]: ...
+
+    def exists_as(self, medium: Medium) -> bool: ...
+
+
+def medium_choices(entries: Sequence[_HasMedia]) -> list[tuple[str, str, int]]:
     """Wonach sich nach Typ filtern lässt: Wert, Name, Anzahl (ADR 46).
 
     Leer, solange es kein Hörbuch gibt — dann wäre „Buch" keine Auswahl.

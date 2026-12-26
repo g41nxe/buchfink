@@ -16,7 +16,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import ClassVar
 
+from ..catalog.work import work_key
 from ..config import Settings, WatchlistEntry
+from ..diff import seed_scope
 from ..dismissals import Dismissed
 from ..dnb import OriginalTitles
 from ..http import RateLimited
@@ -104,6 +106,8 @@ class RunContext:
     #: Watchlist-Key -> Buch-Id, damit ein Eintrag nicht pro Quelle neu
     #: gesucht wird.
     _books: dict[str, int] = field(default_factory=dict)
+    #: Die Werke, zu denen sie etwas gesagt hat, einmal je Lauf gelesen.
+    _decided: dict[Medium, set[str]] | None = None
     #: Welches Interesse einen Fund hervorgebracht hat. Ohne das liesse sich
     #: die Aussaat nicht pro Interesse fuehren — genau der Fehler, den der
     #: alte gemeinsame Scope hatte (Ticket 05).
@@ -146,6 +150,22 @@ class RunContext:
         return self.dismissed.covers(
             observation.source, observation.source_item_id, observation.isbn
         )
+
+    def has_decided(self, observation: Observation) -> bool:
+        """Ob sie zu diesem Werk schon etwas gesagt hat, nach Autor:in und Titel.
+
+        Für Hörbücher, denn deren ISBN ist nie die des Buchs: beobachtet sie
+        das Buch, ist das Hörbuch dort eine Option und kein Fund (ADR 46). Und
+        für E-Books, wo das entschiedene Buch noch keine ISBN hat.
+        """
+        if self._decided is None:
+            self._decided = {
+                medium: self.store.decided_work_keys(
+                    self.profile_slug, without_isbn=medium is Medium.BOOK)
+                for medium in Medium
+            }
+        key = work_key(observation.author, observation.title)
+        return key in self._decided[observation.medium]
 
     def book_for(self, entry: WatchlistEntry) -> int:
         """Die Buch-Zeile zu diesem Watchlist-Eintrag, angelegt falls noetig.
@@ -257,6 +277,9 @@ class Source(ABC):
     #: Regal, ein Thema, eine Kategorienummer. Jede Quelle hält ihre eigene,
     #: neben ihrem Code; die Liste kennt keine Quelle.
     genre_addresses: ClassVar[Mapping[str, str]] = {}
+    #: Ob das Fegen dieser Quelle auch Hörbücher bringt (ADR 46) — die säen
+    #: für sich an.
+    finds_audiobooks: ClassVar[bool] = False
 
     def genre_address(self, code: str) -> str | None:
         """Die Adresse zu einem Genre — oder zu dem darüber, oder keine.
@@ -461,10 +484,16 @@ def sweep_interests(
             item_id = observation.source_item_id
             if item_id in seen or context.is_dismissed(observation):
                 continue
+            if context.has_decided(observation):
+                continue
             seen.add(item_id)
             observations.append(observation)
             if interest_id is not None:
                 context.origin[(source.name, item_id)] = interest_id
+
+    scopes = [source.name]
+    if getattr(source, "finds_audiobooks", False):
+        scopes.append(seed_scope(source.name, Medium.AUDIOBOOK))
 
     def ask(search, value: str) -> list[Observation]:
         if not isolate:
@@ -481,7 +510,7 @@ def sweep_interests(
     for author in settings.authors_to_sweep(context.sweep_extended):
         interest_id = context.interests.get(("author", author))
         if interest_id is not None:
-            context.swept.add((source.name, interest_id))
+            context.swept.update((scope, interest_id) for scope in scopes)
         take(ask(source.by_author, author), interest_id)
     from ..genres import load_genres
 
@@ -500,8 +529,9 @@ def sweep_interests(
         # "thema" ist der gespeicherte Wert des Interesses (#70), kein Wort im Code.
         interest_id = context.interests.get(("thema", category))
         if interest_id is not None:
-            context.swept.add((source.name, interest_id))
-            context.addresses[(source.name, interest_id)] = address
+            for scope in scopes:
+                context.swept.add((scope, interest_id))
+                context.addresses[(scope, interest_id)] = address
         take(ask(source.by_category, category), interest_id)
     take(source.extra_discoveries(), None)
     return observations

@@ -175,7 +175,7 @@ def _entry_for(
                  and current.match_reason is MatchReason.WATCHLIST)
     if delta.kind is DeltaKind.BECAME_AVAILABLE or audiobook:
         detail = "jetzt verfügbar"
-        if audiobook:
+        if current.medium is Medium.AUDIOBOOK:
             detail = f"{medium_label(current)}: {detail}"
         if previous and previous.reservation_count:
             detail += f" (zuvor {previous.reservation_count} Vormerkungen)"
@@ -187,6 +187,8 @@ def _entry_for(
         # Der Anlass zuerst, der Preis danach: die alte Reihenfolge las sich,
         # als sei der Preis der Grund (Ticket 14).
         detail = why_shown(current)
+        if current.medium is Medium.AUDIOBOOK:
+            detail = f"{medium_label(current)}: {detail}"
         price = _format_price(current.price_cents)
         if price != "—":
             detail += f" · {price}"

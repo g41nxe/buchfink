@@ -15,7 +15,7 @@
    wörtlich dasteht.
 #}
 {% macro state_button(kind, label, icon=none, active=false, value=none, off_when=none,
-                      extra="", detail=none, detail_short=none) %}
+                      extra="", detail=none, detail_short=none, ask_medium=none) %}
 {# Engeres Polster und kleinere Schrift auf dem Telefon: mit `px-3` und
    `text-sm` messen die drei Knoepfe des Stapels zusammen 346 px und brauchen
    bei 327 px Platz zwei Reihen. Mit `px-2` und `text-xs` sind es 276.
@@ -32,6 +32,7 @@
    Buchseite 84 Pixel breit, „Ausschließen“ mit Zeichen braucht 90 und lief
    über den Rand (Review vom 28.10.). Das Wort trägt die Bedeutung allein. #}
 <button type="submit"{% if value %} name="kind" value="{{ value }}"{% endif %}
+        {%- if ask_medium %} data-ask-medium="{{ ask_medium }}"{% endif %}
         {%- if off_when %} :disabled="{{ off_when|safe }}"{% endif %}
         class="tap inline-flex h-10 items-center justify-center gap-1.5 rounded border
                px-2 text-xs font-medium transition disabled:opacity-40 max-[359px]:[&>svg]:hidden

@@ -49,6 +49,7 @@ def require_title_id(url: str) -> str:
 class OnleiheSource(LibrarySource):
     name = SOURCE_NAME
     genre_addresses = sel.GENRES
+    finds_audiobooks = True
 
     def __init__(
         self,

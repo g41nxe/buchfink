@@ -71,6 +71,13 @@ AUDIOBOOK_TYPE = "audiobook"
 #: Statt :data:`SEARCH_PARAMS`, wenn nach Hörbüchern gesucht wird.
 AUDIOBOOK_PARAMS: dict[str, str] = {"mediaTypes": AUDIOBOOK_TYPE}
 
+#: Für Vorschläge beides in einer Anfrage (ADR 46): die Antwort mischt E-Books
+#: und Hörbücher (gemessen am 26.12.2026). Nicht ``mediaTypes``: ohne Format
+#: kämen Comics als PDF mit.
+FINDS_PARAMS: dict[str, str] = {"format": "ebook-epub-adobe,audiobook-overdrive"}
+#: Beide teilen sich die Seite, also doppelt so viele wie :data:`PER_PAGE`.
+FINDS_PER_PAGE = 40
+
 #: Die Sprache einer Karte (``languages[].id``) in den Codes der DNB (ISO
 #: 639-2/B), damit eine Sprache ueberall gleich heisst. Was hier fehlt,
 #: bleibt ungesagt — behaupten ist schlimmer als schweigen.

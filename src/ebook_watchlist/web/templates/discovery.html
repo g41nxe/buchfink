@@ -32,9 +32,9 @@
 
 {# Eine Zeile: ein Fund kennt nur die Quelle, die ihn gefunden hat. #}
 {% set tiles %}
-{% call medium_card() %}
+{% call medium_card(audiobook=page.audiobook) %}
 {{ way(page.source_label, page.price or page.availability or "—",
-       library=page.source_category == "library", url=page.url,
+       library=page.source_category == "library", url=page.url, detail=page.recording,
        free=page.availability == "ausleihbar", deal=page.deal, when=page.last_seen) }}
 {% endcall %}
 {% endset %}
@@ -67,8 +67,8 @@
      das Buch schon. #}
   <input type="hidden" name="back" value="book">
   {% for kind, label in actions %}
-  {{ state_button(kind, label, icon=icons[kind], value=kind,
-                  extra="w-full sm:w-auto") }}
+  {{ state_button(kind, label, icon=icons[kind], value=kind, extra="w-full sm:w-auto",
+                  ask_medium=page.title if page.audiobook and kind == "owned" else none) }}
   {% endfor %}
 </form>
 

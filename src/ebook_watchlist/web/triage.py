@@ -10,7 +10,7 @@ Buch bei der Onleihe wäre trotzdem wieder aufgetaucht (ADR 18).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -20,6 +20,7 @@ from ..catalog import series_watch
 from ..catalog.bundle_deal import BundleAdvantage, advantage_finder
 from ..catalog.one_per_work import collapse
 from ..catalog.series import SeriesOf, mid_series_finder
+from ..catalog.work import work_key
 from ..cleaning import author_key
 from ..config import Settings
 from ..covers import CoverStore, file_name
@@ -43,6 +44,7 @@ from ..relations import RELATION_KINDS, RelationKind, label_of, labelled_actions
 from ..sources import registry
 from ..store import Store
 from . import sorting
+from .watchlist import AudiobookOffer, audiobook_offers, medium_choices
 
 #: Was mit einem Stapel geschehen kann. Alle drei schreiben eine Beziehung —
 #: "verworfen" ist keine Löschung, sondern eine Aussage über das Buch.
@@ -123,6 +125,13 @@ class Suggestion:
     #: Andere Ausgaben desselben Werks im Stapel, als „Titel (Sprache, Quelle)“
     #: — die Zeile vertritt das Werk (ADR 42).
     also: tuple[str, ...] = ()
+    #: Was der Fund ist; ein Hörbuch nur, wenn es das Buch nicht auch gibt.
+    medium: Medium = Medium.BOOK
+    #: Die Hörbücher des Werks, freie zuerst (ADR 46).
+    audiobooks: tuple[AudiobookOffer, ...] = ()
+
+    def exists_as(self, medium: Medium) -> bool:
+        return bool(self.audiobooks) if medium is Medium.AUDIOBOOK else self.medium is medium
 
     @property
     def byline(self) -> str | None:
@@ -193,6 +202,8 @@ class Pile:
     hidden_short: int = 0
     #: Ein Genre oder eine Autor:in, die sie nicht mag (#91).
     hidden_disliked: int = 0
+    #: Wonach sich nach Typ filtern lässt; leer ohne Hörbücher (ADR 46).
+    medium_choices: tuple[tuple[str, str, int], ...] = ()
 
     @property
     def is_empty(self) -> bool:
@@ -341,6 +352,9 @@ def _suggestion(
         borderline=bool(verdict and verdict.borderline),
         described=described,
         series_note=verdict.series_note if verdict else None,
+        medium=observation.medium,
+        audiobooks=audiobook_offers([observation], settings)
+        if observation.medium is Medium.AUDIOBOOK else (),
     )
 
 
@@ -397,8 +411,14 @@ def _one_per_work(
             f"{o.title} ({', '.join(x for x in (_language_word(code(o)), o.source_label) if x)})"
             for o in others
             if (o.isbn, o.source) != (winner.isbn, winner.source)
+            and o.medium is not Medium.AUDIOBOOK
         ))
-        rows.append(replace(winner, also=also) if also else winner)
+        # Hörbücher sind keine andere Ausgabe unter „auch als", sondern eine
+        # Option neben dem Buch, mit eigenem Zeichen (ADR 46).
+        audiobooks = tuple(sorted(
+            dict.fromkeys(a for item in (winner, *others) for a in item.audiobooks),
+            key=lambda offer: not offer.free))
+        rows.append(replace(winner, also=also, audiobooks=audiobooks))
     return rows
 
 
@@ -406,9 +426,10 @@ def _language_word(code: str | None) -> str | None:
     return language_name(code) if code else None
 
 
-def _cost(item: Suggestion) -> tuple[int, int]:
+def _cost(item: Suggestion) -> tuple[bool, int, int]:
+    """Das Buch vor dem Hörbuch, dann was am wenigsten kostet."""
     price = item.price_cents if item.price_cents is not None else 10**9
-    return (0 if item.borrowable else 1, price)
+    return (item.medium is Medium.AUDIOBOOK, 0 if item.borrowable else 1, price)
 
 
 def pending(
@@ -419,6 +440,7 @@ def pending(
     limit: int = PAGE_SIZE,
     sort: str | None = None,
     skip: frozenset[str] = frozenset(),
+    medium: Medium | None = None,
 ) -> Pile:
     """Die Funde, zu denen noch nichts gesagt wurde.
 
@@ -434,7 +456,12 @@ def pending(
     # Ein Werk, das sie hat, mag, doof fand oder ausschloss, kommt auch in
     # anderer Sprache nicht wieder (ADR 36).
     decided_isbns |= store.decided_works(settings.slug)
+    decided_keys = store.decided_work_keys(settings.slug)
+    decided_nameless = store.decided_work_keys(settings.slug, without_isbn=True)
     found = store.latest_discoveries(settings.slug)
+    # Ein Hörbuch trägt nie die ISBN des Buchs: gefragt wird nach dem Werk.
+    audio_siblings = store.work_siblings(
+        o.isbn for o in found if o.isbn and o.medium is Medium.AUDIOBOOK)
     # Die Seitenzahl gehört der ISBN: was beam nennt, gilt auch für denselben
     # Fund bei OverDrive (ADR 34).
     found = store.with_known_pages(found)
@@ -475,6 +502,14 @@ def pending(
         if (observation.source, observation.source_item_id) in decided_items:
             continue
         if observation.isbn and observation.isbn in decided_isbns:
+            continue
+        own_key = work_key(observation.author, observation.title)
+        if own_key in decided_nameless:
+            continue
+        if observation.medium is Medium.AUDIOBOOK and (
+            own_key in decided_keys
+            or audio_siblings.get(observation.isbn or "", set()) & decided_isbns
+        ):
             continue
         if is_junk(observation):
             hidden["junk"].add(subject_of(observation))
@@ -527,6 +562,9 @@ def pending(
         )
 
     items = _one_per_work(store, settings, items, language_of)
+    choices = tuple(medium_choices(items))
+    if medium is not None:
+        items = [item for item in items if item.exists_as(medium)]
     named = store.series_of(item.isbn for item in items if item.isbn)
     maybe = series_watch.maybe_volumes(store, settings.slug)
     items = [
@@ -570,6 +608,7 @@ def pending(
         threshold=judge.threshold if judge else 3,
         # Nur, wenn es wirklich kein Profil gibt: ein unlesbares Vokabular ist
         # etwas anderes, und "erst die Erstaufnahme machen" wäre dann falsch.
+        medium_choices=choices,
         no_profile=judge is None and store.reading_profile(settings.slug) is None,
     )
 
@@ -581,8 +620,12 @@ def decide(
     kind: str,
     *,
     now: datetime,
+    media: Sequence[Medium] | None = None,
 ) -> int:
     """Eine Entscheidung auf mehrere Funde anwenden.
+
+    ``media`` ist die Antwort auf „Was hast du davon?" bei *Hab ich*; ohne sie
+    ist gemeint, was der Fund ist (ADR 46).
 
     Jeder Fund wird zu einem Buch — gegen vorhandene Bücher geprüft, bevor ein
     neues entsteht (ADR 18) — und bekommt die Beziehung. Die Verknüpfung zur
@@ -610,19 +653,29 @@ def decide(
         observation = by_key.get(key)
         if observation is None:
             continue
+        audio = observation.medium is Medium.AUDIOBOOK
         book = store.find_or_create_book(
-            isbn=observation.isbn,
+            # Ein Hörbuch gibt dem Buch nie seine ISBN (ADR 46).
+            isbn=None if audio else observation.isbn,
             title=observation.title,
             author=observation.author,
             series=observation.series,
             now=now,
         )
         if kind == str(RelationKind.OWNED):
-            # Hier fragt niemand nach dem Medium, also ist es das Buch — nicht
-            # eine frühere, zurückgenommene Antwort (ADR 46).
-            store.put_owned(settings.slug, book.id, (Medium.BOOK,), now=now)
+            # Nie eine frühere, zurückgenommene Antwort (ADR 46).
+            store.put_owned(settings.slug, book.id, media or (observation.medium,), now=now)
         else:
             store.put_relation(settings.slug, book.id, kind, now=now)
+        if audio:
+            # Eine Option des Buchs, nicht das Buch bei dieser Quelle.
+            known = store.audiobook_links(book.id, observation.source)
+            if observation.url:
+                store.put_audiobooks(
+                    book.id, observation.source,
+                    (*(known.urls if known else ()), observation.url), now)
+            decided += 1
+            continue
         store.put_book_source(
             book.id,
             observation.source,

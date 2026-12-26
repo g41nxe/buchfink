@@ -23,7 +23,8 @@
 {% from "_icon_button.html" import icon_button %}
 
 {% macro decisions(source, item_id, actions, icons, target="closest li",
-                   submit=false, extra="") %}
+                   submit=false, extra="", ask_medium=none) %}
+{# `ask_medium`: der Titel, wenn *Hab ich* nach dem Medium fragt (ADR 46). #}
 {# Auf dem Telefon eine Reihe über die volle Breite der Zeile, am Schreibtisch
    eine Reihe unter dem Preis: dort kostet die Handlungszone nur die Breite
    des Preises (96 px statt 136), und die 40 gehen an Titel und Pitch.
@@ -34,6 +35,7 @@
   {% for kind, label in actions %}
   {% set tone = "danger" if kind == "dismissed" else ("amber" if kind == "owned" else "accent") %}
   {% set attrs %}
+  {%- if ask_medium and kind == "owned" %}data-ask-medium="{{ ask_medium }}" {% endif %}
   {%- if submit %}type="submit" name="kind" value="{{ kind }}"
   {%- else %}type="button" onclick="event.stopPropagation()"
     hx-post="/suggestions/{{ source }}/{{ item_id }}/decide"

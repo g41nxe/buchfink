@@ -467,7 +467,9 @@ def _one_per_work(store: Store, settings, deltas: list) -> list:
     def cost(delta) -> tuple:
         current = delta.current
         price = current.price_cents if current.price_cents is not None else 10**9
-        return (0 if current.availability is Availability.AVAILABLE else 1, price)
+        # Das Buch vertritt das Werk, das Hörbuch ist seine Option (ADR 46).
+        return (current.medium is Medium.AUDIOBOOK,
+                0 if current.availability is Availability.AVAILABLE else 1, price)
 
     siblings = store.work_siblings(d.current.isbn for d in found if d.current.isbn)
     winners = {

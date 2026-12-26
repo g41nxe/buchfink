@@ -21,6 +21,29 @@
    Label eines Kästchens ist, darf ein Klick auf die Quelle nicht auswählen.
 #}
 {% from "_medium_sign.html" import medium_sign %}
+{# Die Gruppe des Hörbuchs, neben dem Buch (`beside`) oder allein, wenn es das
+   Buch nicht gibt. #}
+{% macro audiobook_signs(audiobooks, stop=false, beside=false) %}
+{% if audiobooks %}
+{# Die freien stehen vorn (`audiobook_offers`): dorthin führt der Klick. #}
+{% set first = audiobooks[0] %}
+{% set libraries = audiobooks | map(attribute="display") | unique | list | length %}
+<span class="inline-flex items-center gap-2{{ ' border-l border-rule pl-2.5' if beside }}" data-audiobook>
+{{ medium_sign(audiobook=true) }}
+<{{ "a" if first.url else "span" }}
+   {% if first.url %}href="{{ first.url }}" target="_blank" rel="noopener"
+   {% if stop %}onclick="event.stopPropagation()"{% endif %}
+   class="hover:opacity-70 {% else %}class="{% endif %}
+          inline-flex items-center gap-0.5 text-accent"
+   title="{% for o in audiobooks %}{{ o.display }}: {{ o.label }}, {{ o.availability }}{{ ' · ' if not loop.last }}{% endfor %}">
+  <svg class="i"><use href="#ic-lib"/></svg>
+  {%- if libraries > 1 %}<span class="text-[0.7rem] tabular-nums">{{ libraries }}</span>{% endif %}
+  {%- if first.free %}<span class="ml-0.5 text-xs">ausleihbar</span>{% endif %}
+</{{ "a" if first.url else "span" }}>
+</span>
+{% endif %}
+{% endmacro %}
+
 {% macro source_icons(groups, unresolved=false, stop=false, audiobooks=()) %}
 <span class="inline-flex items-center gap-2">
 {{ medium_sign() }}
@@ -43,22 +66,5 @@
 <span class="text-xs text-soft italic">noch nicht gesucht</span>
 {% endif %}
 </span>
-{% if audiobooks %}
-{# Die freien stehen vorn (`audiobook_offers`): dorthin führt der Klick. #}
-{% set first = audiobooks[0] %}
-{% set libraries = audiobooks | map(attribute="display") | unique | list | length %}
-<span class="inline-flex items-center gap-2 border-l border-rule pl-2.5" data-audiobook>
-{{ medium_sign(audiobook=true) }}
-<{{ "a" if first.url else "span" }}
-   {% if first.url %}href="{{ first.url }}" target="_blank" rel="noopener"
-   {% if stop %}onclick="event.stopPropagation()"{% endif %}
-   class="hover:opacity-70 {% else %}class="{% endif %}
-          inline-flex items-center gap-0.5 text-accent"
-   title="{% for o in audiobooks %}{{ o.display }}: {{ o.label }}, {{ o.availability }}{{ ' · ' if not loop.last }}{% endfor %}">
-  <svg class="i"><use href="#ic-lib"/></svg>
-  {%- if libraries > 1 %}<span class="text-[0.7rem] tabular-nums">{{ libraries }}</span>{% endif %}
-  {%- if first.free %}<span class="ml-0.5 text-xs">ausleihbar</span>{% endif %}
-</{{ "a" if first.url else "span" }}>
-</span>
-{% endif %}
+{{ audiobook_signs(audiobooks, stop=stop, beside=true) }}
 {% endmacro %}

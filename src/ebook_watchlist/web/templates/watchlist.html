@@ -4,6 +4,7 @@
 {% from "_cover.html" import cover %}
 {% from "_undo_bar.html" import undo_bar %}
 {% from "_sort_select.html" import sort_select %}
+{% from "_medium_select.html" import medium_select %}
 
 {% block content %}
 {% if undo %}
@@ -155,19 +156,7 @@
         class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
     {% if only_unsure %}<input type="hidden" name="only" value="unsure">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
-    {% if medium_choices %}
-    <label class="flex w-full items-center gap-2 sm:w-auto">
-      <span class="shrink-0 text-xs text-soft">Typ</span>
-      <select name="medium" onchange="this.form.submit()"
-              class="h-10 w-full rounded border border-field-border bg-card px-2 text-sm text-ink
-                     outline-none focus:border-accent sm:h-8 sm:w-auto">
-        <option value="">alle</option>
-        {% for value, name, count in medium_choices %}
-        <option value="{{ value }}"{% if value == medium %} selected{% endif %}>{{ name }} ({{ count }})</option>
-        {% endfor %}
-      </select>
-    </label>
-    {% endif %}
+    {{ medium_select(medium_choices, medium) }}
     {% if series_choices %}
     <label class="flex w-full items-center gap-2 sm:w-auto">
       <span class="shrink-0 text-xs text-soft">Reihe</span>

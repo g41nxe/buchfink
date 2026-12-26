@@ -24,7 +24,8 @@ from ..config import Settings
 from ..deals import is_strong_deal
 from ..judging.portrait import VocabularyError, fingerprint, load_vocabulary
 from ..judging.ratings import subject_of
-from ..reasons import genre_category_name
+from ..models import Medium
+from ..reasons import genre_category_name, medium_label
 from ..sources import registry
 from ..store import Store
 from .book import (
@@ -41,6 +42,7 @@ from .book import (
     portray_observation,
 )
 from .triage import ContainedVolume, _cover_file, contained_view
+from .watchlist import audiobook_offers
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +71,13 @@ class Page:
     history: tuple[Sighting, ...]
     genre_category: str | None
     deal: bool
+    medium: Medium
+    #: „ungekürzt", „Hörspiel" … — bei einem Buch nichts (ADR 46).
+    recording: str | None
+
+    @property
+    def audiobook(self) -> bool:
+        return self.medium is Medium.AUDIOBOOK
 
     @property
     def key(self) -> str:
@@ -145,6 +154,8 @@ def build(store: Store, settings: Settings, source: str, item_id: str) -> Page |
                 else None
             ),
             deal=is_strong_deal(observation.price_cents, settings),
+            audiobook=medium_label(observation)
+            if observation.medium is Medium.AUDIOBOOK else None,
         )
         for observation in seen
     )
@@ -183,4 +194,7 @@ def build(store: Store, settings: Settings, source: str, item_id: str) -> Page |
         history=history,
         genre_category=genre_category_name(newest.category),
         deal=is_strong_deal(newest.price_cents, settings),
+        medium=newest.medium,
+        recording=next((o.recording for o in audiobook_offers([newest], settings)), None)
+        if newest.medium is Medium.AUDIOBOOK else None,
     )

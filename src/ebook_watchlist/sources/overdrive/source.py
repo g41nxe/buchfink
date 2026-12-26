@@ -63,6 +63,7 @@ MAX_SERIES_PAGES = 10
 class OverdriveSource(LibrarySource):
     genre_addresses = sel.GENRES
     name = SOURCE_NAME
+    finds_audiobooks = True
 
     def __init__(
         self,
@@ -86,11 +87,13 @@ class OverdriveSource(LibrarySource):
     # --- Vorschläge (#74) --------------------------------------------------
 
     def _finds(self, params: dict, reason: MatchReason, category: str | None = None):
-        query = dict(sel.SEARCH_PARAMS, perPage=str(sel.PER_PAGE), **self._finds_language(),
+        """E-Books und Hörbücher in einer Anfrage (ADR 46)."""
+        query = dict(sel.FINDS_PARAMS, perPage=str(sel.FINDS_PER_PAGE), **self._finds_language(),
                      **sel.AVAILABLE_ONLY, **params)
         text = self.client.get(self._url(sel.SEARCH_PATH), params=query)
         return parse.parse_finds(
-            parse.payload(text), source=self.name, reason=reason, category=category
+            parse.payload(text), source=self.name, reason=reason, category=category,
+            audiobooks=True,
         )
 
     def by_author(self, author: str) -> list[Observation]:

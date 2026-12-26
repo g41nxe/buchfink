@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..catalog.books import BookLike
 from ..catalog.books import find as find_book
 from ..catalog.series import SeriesOf, series_key, volume_span
-from ..catalog.work import work_title
+from ..catalog.work import work_key, work_title
 from ..cleaning import author_key
 from ..dnb import Record
 from ..matching.bundles import looks_like_bundle, volume_titles
@@ -56,7 +56,19 @@ from .rows import (
     _file_work,
     _work_book_subjects,
     _work_siblings,
+    item_id_in,
 )
+
+
+def _audiobook_items(session: Session, book_ids) -> set[tuple[str, str]]:
+    """``(Quelle, Nummer)`` der Hörbücher dieser Bücher."""
+    return {
+        (row.source, item_id)
+        for row in session.scalars(
+            select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(book_ids)))
+        for url in json.loads(row.urls)
+        if (item_id := item_id_in(url))
+    }
 
 
 class CatalogMixin(ObservationsMixin):
@@ -858,7 +870,30 @@ class CatalogMixin(ObservationsMixin):
                     BookSourceRow.source_item_id.is_not(None),
                 )
             )
-            return {(row[0], row[1]) for row in session.execute(stmt)}
+            items = {(row[0], row[1]) for row in session.execute(stmt)}
+            return items | _audiobook_items(session, (
+                select(BookRelationRow.book_id)
+                .where(BookRelationRow.profile_slug == profile_slug,
+                       BookRelationRow.active.is_(True))
+            ))
+
+    def decided_work_keys(self, profile_slug: str, *, without_isbn: bool = False) -> set[str]:
+        """Autor:in und Titel jedes Buchs, zu dem gerade etwas gilt — auch
+        beobachtet. Woran ein Hörbuch sein Buch erkennt (ADR 46).
+
+        ``without_isbn``: nur Bücher ohne ISBN. An ihnen erkennt auch ein
+        E-Book seine Entscheidung — sie fiel über ein Hörbuch oder einen
+        Titel, und die ISBN fehlt noch.
+        """
+        with self.session() as session:
+            rows = session.execute(
+                select(BookRow.author, BookRow.title)
+                .join(BookRelationRow, BookRelationRow.book_id == BookRow.id)
+                .where(BookRelationRow.profile_slug == profile_slug,
+                       BookRelationRow.active.is_(True),
+                       *((BookRow.isbn.is_(None),) if without_isbn else ()))
+            )
+            return {key for author, title in rows if (key := work_key(author, title))}
 
     def dismissed_keys(self, profile_slug: str) -> tuple[set[tuple[str, str]], set[str]]:
         """``(Quelle, Nummer)`` und ISBNs aller aktiven Ablehnungen.
@@ -887,7 +922,7 @@ class CatalogMixin(ObservationsMixin):
                         BookSourceRow.source_item_id.is_not(None),
                     )
                 )
-            }
+            } | _audiobook_items(session, dismissed)
             isbns = {
                 row[0]
                 for row in session.execute(
@@ -1253,7 +1288,15 @@ class CatalogMixin(ObservationsMixin):
                     BookSourceRow.source == source,
                     BookSourceRow.source_item_id == source_item_id,
                 )
-            ).first()
+            ).first() or next(
+                # Oder als eines seiner Hörbücher (ADR 46).
+                (row.book_id for row in session.scalars(
+                    select(AudiobookSearchRow).where(
+                        AudiobookSearchRow.source == source,
+                        AudiobookSearchRow.urls.contains(source_item_id, autoescape=True)))
+                 if source_item_id in {item_id_in(url) for url in json.loads(row.urls)}),
+                None,
+            )
 
     def unsure_links(self, profile_slug: str) -> list[BookSourceRow]:
         """Zuordnungen, bei denen eine Quelle unsicher ist (Ticket 41).

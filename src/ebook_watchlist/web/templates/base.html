@@ -335,31 +335,56 @@
   </form>
 </dialog>
 <script>
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    if (!form.hasAttribute("data-ask-medium")) return;
-    event.preventDefault();
+  function askMedium(asker, answered) {
     var dialog = document.getElementById("medium-dialog");
-    var owned = form.getAttribute("data-owned");
-    document.getElementById("medium-book").textContent = form.getAttribute("data-ask-medium");
+    var owned = asker.getAttribute("data-owned");
+    document.getElementById("medium-book").textContent = asker.getAttribute("data-ask-medium");
     document.getElementById("medium-none").hidden = !owned;
     dialog.querySelectorAll(".grid button").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.value === owned));
     });
     dialog.returnValue = "";
     dialog.addEventListener("close", function () {
-      if (!dialog.returnValue) return;
-      var media = document.createElement("input");
-      media.type = "hidden";
-      media.name = "media";
-      media.value = dialog.returnValue;
-      form.append(media);
+      if (dialog.returnValue) answered(dialog.returnValue);
+    }, { once: true });
+    dialog.showModal();
+  }
+  // Am Formular, oder am Knopf, wo ein Formular mehrere Antworten kennt.
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    var asker = [form, event.submitter].find(function (node) {
+      return node && node.hasAttribute("data-ask-medium");
+    });
+    if (!asker) return;
+    event.preventDefault();
+    function add(name, value) {
+      var field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      field.value = value;
+      form.append(field);
+    }
+    askMedium(asker, function (media) {
+      add("media", media);
+      // `submit()` nimmt den Knopf nicht mit, und der trägt hier die Antwort.
+      if (asker !== form) add(asker.name, asker.value);
       // Eine Zeile in Prüfung lädt sich neu und nimmt ihr Formular mit; ein
       // Formular ausserhalb des Dokuments schickt nichts ab.
       if (!form.isConnected) document.body.append(form);
       form.submit();
-    }, { once: true });
-    dialog.showModal();
+    });
+  });
+  // Im Stapel entscheidet htmx: die Anfrage wartet auf die Antwort.
+  document.addEventListener("htmx:confirm", function (event) {
+    var button = event.detail.elt;
+    if (!button.hasAttribute("data-ask-medium")) return;
+    event.preventDefault();
+    askMedium(button, function (media) {
+      var values = JSON.parse(button.getAttribute("hx-vals") || "{}");
+      values.media = media;
+      button.setAttribute("hx-vals", JSON.stringify(values));
+      event.detail.issueRequest(true);
+    });
   });
 </script>
 
