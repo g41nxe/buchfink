@@ -550,14 +550,45 @@ OriginalTitleLookup = Callable[[Sequence[str]], Mapping[str, Any]]
 _TITLE_PARTS = re.compile(r"\s+[–—-]\s+|:\s+")
 
 
-def _names(value: Any) -> tuple[str, ...]:
+@dataclass(frozen=True, slots=True)
+class _Name:
+    """Ein Name, den die DNB einem Buch gibt, oder ein Teil davon."""
+
+    text: str
+    #: Der ganze Name, aus dem der Teil stammt.
+    whole: str
+    #: Ob er das Buch allein benennt. Ein Teil tut es nur, wenn der Rest der
+    #: Titel dieser Ausgabe ist: „Scythe – Die Hüter des Todes" bei *Die Hüter
+    #: des Todes*. „Dune" aus „Chapterhouse - Dune" ist die Reihe, nicht das
+    #: Buch — so wurde aus *Dune* Band 6 (25.12.2026).
+    sure: bool
+
+    @property
+    def compared(self) -> str:
+        """Womit verglichen wird. Der ganze Name ohne seine Trennzeichen:
+        ``normalize_title`` schnitte sonst alles dahinter als Untertitel ab,
+        und „Dune: Chapterhouse" wäre „Dune"."""
+        return normalize_title(" ".join(_TITLE_PARTS.split(self.text)))
+
+
+def _names(value: Any, title: str) -> tuple[_Name, ...]:
     """Die Namen eines Buchs laut DNB, und jeder Teil eines zusammengesetzten
-    Titels für sich: die Übersetzung stellt den Originaltitel oft voran."""
+    Titels für sich: die Übersetzung stellt den Originaltitel oft voran.
+    ``title`` ist der Titel der Ausgabe bei der Quelle."""
     if not value:
         return ()
-    names = (value,) if isinstance(value, str) else tuple(value)
-    parts = [part for name in names for part in (name, *_TITLE_PARTS.split(name))]
-    return tuple(dict.fromkeys(p.strip() for p in parts if p and p.strip()))
+    wholes = (value,) if isinstance(value, str) else tuple(value)
+    wanted = normalize_title(title)
+    names = []
+    for whole in (w.strip() for w in wholes if w and w.strip()):
+        names.append(_Name(whole, whole, True))
+        parts = [p.strip() for p in _TITLE_PARTS.split(whole) if p.strip()]
+        if len(parts) < 2:
+            continue
+        for part in parts:
+            rest = normalize_title(" ".join(p for p in parts if p is not part))
+            names.append(_Name(part, whole, title_similarity(wanted, rest) >= STRONG_TITLE))
+    return tuple(names)
 
 
 def needs_original_title(resolution: Resolution) -> bool:
@@ -621,17 +652,19 @@ def by_original_title(
 
     known = original_titles(list(dict.fromkeys(s.candidate.identifier for s in worth_asking)))
 
-    hits: list[tuple[Scored, str, int]] = []
+    hits: list[tuple[Scored, _Name, int]] = []
     for scored in worth_asking:
-        best_name, best_similarity = None, 0
-        for name in _names(known.get(scored.candidate.identifier or "")):
-            if volumes_conflict(query.title, name):
+        best_name: _Name | None = None
+        best_similarity = 0
+        for name in _names(known.get(scored.candidate.identifier or ""), scored.candidate.title):
+            if volumes_conflict(query.title, name.text):
                 continue
-            found_title = normalize_title(name)
+            found_title = name.compared
             similarity = 100 if found_title == wanted_title else title_similarity(
                 wanted_title, found_title
             )
-            if similarity > best_similarity:
+            # Bei Gleichstand der, der das Buch allein benennt.
+            if best_name is None or (similarity, name.sure) > (best_similarity, best_name.sure):
                 best_name, best_similarity = name, similarity
         if best_name is not None and best_similarity >= NO_MATCH_BELOW:
             hits.append((scored, best_name, best_similarity))
@@ -639,7 +672,7 @@ def by_original_title(
         return resolution
 
     # Eine Karte je Buch: dieselbe ISBN in zwei Formaten ist kein Zweifel.
-    books: dict[str, tuple[Scored, str, int]] = {}
+    books: dict[str, tuple[Scored, _Name, int]] = {}
     for hit in hits:
         books.setdefault(hit[0].candidate.identifier or "", hit)
     best, original, similarity = next(iter(books.values()))
@@ -651,20 +684,21 @@ def by_original_title(
             confidence=Confidence.PROVISIONAL,
             best=best,
             alternatives=others,
-            reason=f"der Originaltitel „{original}“ trifft {len(books)} Bücher — bitte bestätigen",
+            reason=f"der Originaltitel „{original.text}“ trifft {len(books)} Bücher"
+                   " — bitte bestätigen",
         )
-    if similarity < STRONG_TITLE or best.id_conflict:
+    if similarity < STRONG_TITLE or best.id_conflict or not original.sure:
         return replace(
             resolution,
             confidence=Confidence.PROVISIONAL,
             best=best,
             alternatives=others,
-            reason=f"Originaltitel „{original}“ laut DNB, nicht eindeutig — bitte bestätigen",
+            reason=f"Originaltitel „{original.whole}“ laut DNB, nicht eindeutig — bitte bestätigen",
         )
     return replace(
         resolution,
         confidence=Confidence.AUTO_ACCEPT,
         best=best,
         alternatives=others,
-        reason=f"über den Originaltitel „{original}“ zugeordnet (DNB)",
+        reason=f"über den Originaltitel „{original.text}“ zugeordnet (DNB)",
     )

@@ -14,8 +14,9 @@ andere, gemeldet zu jedem Preis, ohne Tor.
 from __future__ import annotations
 
 import json
+import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -288,9 +289,58 @@ class Followed:
 
     id: int
     name: str
-    #: Wie viele Bände bekannt sind, und wie viele davon sie hat.
+    #: Wie viele Bände es mindestens gibt, und wie viele davon sie hat.
     known: int
     owned: int
+    #: Die Nummern, die keine Quelle nennt, obwohl es höhere gibt.
+    missing: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class VolumeCount:
+    known: int
+    owned: int
+    missing: tuple[int, ...] = ()
+
+
+#: Ab hier ist eine Bandangabe eine Jahreszahl oder ein Lesefehler.
+MAX_VOLUME = 1000
+_VOLUME_RANGE = re.compile(r"(\d+)\s*[–—-]\s*(\d+)")
+
+
+def _volumes_in(volume: str) -> tuple[str, ...]:
+    """„2–3" einer Sammelausgabe sind Band 2 und 3."""
+    span = _VOLUME_RANGE.fullmatch(volume.strip())
+    if span is None:
+        return (volume.strip(),)
+    first, last = int(span[1]), int(span[2])
+    if not first < last < MAX_VOLUME:
+        return (volume.strip(),)
+    return tuple(str(n) for n in range(first, last + 1))
+
+
+def count_volumes(volumes: Mapping[str, str | None], owned: set[str]) -> VolumeCount:
+    """Bände zählen, nicht Ausgaben: ISBN -> Bandangabe, und die ISBNs, die sie hat.
+
+    Gibt es Band 6, gibt es auch 1 bis 5, selbst wenn keine Quelle Band 1 nennt.
+    Bände ohne Nummer füllen solche Lücken, statt neben ihnen zu zählen.
+    """
+    numbered: dict[str, bool] = {}
+    nameless = nameless_owned = 0
+    for isbn, volume in volumes.items():
+        if not volume:
+            nameless += 1
+            nameless_owned += isbn in owned
+            continue
+        for one in _volumes_in(volume):
+            numbered[one] = numbered.get(one, False) or isbn in owned
+    whole = {int(v) for v in numbered if v.isdigit() and 0 < int(v) < MAX_VOLUME}
+    gaps = [n for n in range(1, max(whole, default=0)) if n not in whole]
+    return VolumeCount(
+        known=len(numbered) + max(nameless, len(gaps)),
+        owned=sum(numbered.values()) + nameless_owned,
+        missing=tuple(gaps) if not nameless else (),
+    )
 
 
 def followed(store: Store, profile_slug: str) -> list[Followed]:
@@ -307,14 +357,15 @@ def followed(store: Store, profile_slug: str) -> list[Followed]:
         row.book_id for row in store.relations(profile_slug, kind=str(RelationKind.OWNED))
     }
     book_of = store.books_with_relations(profile_slug)
+    volume_of = store.series_known()
     out = []
     for series_id in ids:
         row = store.series_row(series_id)
         isbns = [isbn for isbn, *_ in store.series_volumes(series_id)]
-        out.append(Followed(
-            series_id,
-            row.name if row is not None else "Reihe",
-            len(isbns),
-            sum(1 for isbn in isbns if book_of.get(isbn) in owned_books),
-        ))
+        count = count_volumes(
+            {isbn: volume_of.get(isbn, (series_id, None))[1] for isbn in isbns},
+            {isbn for isbn in isbns if book_of.get(isbn) in owned_books},
+        )
+        out.append(Followed(series_id, row.name if row is not None else "Reihe",
+                            count.known, count.owned, count.missing))
     return sorted(out, key=lambda f: f.name.casefold())

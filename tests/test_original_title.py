@@ -106,6 +106,24 @@ def test_the_dnb_title_finds_it_when_the_original_title_is_missing() -> None:
     assert "Scythe" in resolution.reason
 
 
+def test_a_piece_of_an_original_title_only_asks() -> None:
+    """„Dune" eingetragen, Band 6 bekommen: sein Originaltitel steht als
+    „Chapterhouse - Dune" in der DNB, und das Stück hinter dem Strich galt als
+    exakter Treffer (25.12.2026). Ein Stück genügt nur, wenn der Rest der Titel
+    dieser Ausgabe ist wie bei *Scythe*."""
+    chapterhouse = Candidate(title="Die Ordensburg des Wüstenplaneten", author="Frank Herbert",
+                             identifier="9783641259952", payload="band-6")
+    dune = Query(title="Dune", author="Frank Herbert")
+
+    for original in ("Chapterhouse - Dune", "Dune: Chapterhouse"):
+        resolution, _ = assign(dune, [chapterhouse], {"9783641259952": original})
+        assert resolution.confidence is Confidence.PROVISIONAL
+        assert original in resolution.reason
+
+    whole, _ = assign(dune, [chapterhouse], {"9783641259952": "Dune"})
+    assert whole.confidence is Confidence.AUTO_ACCEPT
+
+
 def test_the_same_book_twice_is_still_one_book() -> None:
     """Dieselbe ISBN auf zwei Karten — zwei Formate derselben Ausgabe — ist
     kein Zweifel, sondern ein Buch."""
