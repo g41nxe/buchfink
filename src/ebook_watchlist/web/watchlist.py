@@ -22,6 +22,7 @@ from ..models import Availability, LinkOutcome, Medium, Observation
 from ..reasons import medium_label
 from ..relations import (
     DONE_LABELS,
+    MEDIUM_LABELS,
     REMOVED,
     REMOVED_ACTION,
     RelationKind,
@@ -266,6 +267,12 @@ class Entry:
     #: Verfügbarkeit des Buchs, sie stehen daneben (ADR 46).
     audiobooks: tuple[AudiobookOffer, ...] = ()
 
+    def exists_as(self, medium: Medium) -> bool:
+        """Ob es den Titel in diesem Medium gibt, soweit bekannt."""
+        if medium is Medium.AUDIOBOOK:
+            return bool(self.audiobooks)
+        return any(state.is_found for state in self.sources)
+
     @property
     def to_have_now(self) -> bool:
         """Schnäppchen, ausleihbar oder als Hörbuch ausleihbar."""
@@ -505,6 +512,16 @@ class SeriesChoice:
     id: int
     name: str
     count: int
+
+
+def medium_choices(entries: Sequence[Entry]) -> list[tuple[str, str, int]]:
+    """Wonach sich nach Typ filtern lässt: Wert, Name, Anzahl (ADR 46).
+
+    Leer, solange es kein Hörbuch gibt — dann wäre „Buch" keine Auswahl.
+    """
+    if not any(entry.audiobooks for entry in entries):
+        return []
+    return [(str(m), MEDIUM_LABELS[m], sum(e.exists_as(m) for e in entries)) for m in Medium]
 
 
 def series_choices(rows: Sequence[Entry]) -> list[SeriesChoice]:

@@ -89,7 +89,8 @@ beides gesucht wird. Die Leserin will aber gezielt nachsehen können, was es als
 Hörbuch gibt. Watchlist und Vorschläge bekommen ein Auswahlfeld „Typ“: alle,
 Buch, Hörbuch. „Hörbuch“ zeigt, wozu ein Hörbuch bekannt ist, „Buch“, was eine
 Quelle als Buch führt; was es in beiden gibt, steht unter beiden. Der Filter
-ändert nur die Ansicht, nicht, was gesucht oder gemeldet wird.
+ändert nur die Ansicht, nicht, was gesucht oder gemeldet wird. Ein Titel, den
+keine Quelle führt, steht nur unter „alle“.
 
 ### Quellen
 

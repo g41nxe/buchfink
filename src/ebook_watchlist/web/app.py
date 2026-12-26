@@ -517,6 +517,7 @@ def create_app() -> FastAPI:
         existing: int | None = None,
         already: str = "",
         series: int | None = None,
+        medium: str = "",
     ) -> HTMLResponse:
         settings = load_settings()
         store = _store_for(paths.db_path())
@@ -527,8 +528,14 @@ def create_app() -> FastAPI:
         # Die Auswahl aus der ganzen Liste, der Filter danach (#85): sonst
         # verschwände mit dem Filter die Möglichkeit, ihn zu wechseln.
         series_choices = watchlist.series_choices(rows)
+        medium_choices = watchlist.medium_choices(rows)
+        # Ein unbekannter Typ filtert nichts, wie eine unbekannte Reihenfolge.
+        wanted = Medium(medium) if medium in set(Medium) else None
         if series is not None:
             rows = [e for e in rows if e.series is not None and e.series.id == series]
+        if wanted is not None:
+            rows = [e for e in rows if e.exists_as(wanted)]
+        kept = {"series": str(series) if series is not None else "", "medium": wanted or ""}
         open_count = sum(1 for entry in rows if entry.needs_choice)
         only_unsure = only == UNSURE
         return TEMPLATES.TemplateResponse(
@@ -562,10 +569,13 @@ def create_app() -> FastAPI:
                 "sort": order.slug,
                 "series_choices": series_choices,
                 "series": series,
+                "medium_choices": medium_choices,
+                "medium": wanted or "",
                 "followed_series": series_watch.followed(store, settings.slug),
                 "links": {
-                    "all": _link("/watchlist", sort=chosen),
-                    "unsure": _link("/watchlist", only=UNSURE, sort=chosen),
+                    "everything": _link("/watchlist", sort=chosen),
+                    "all": _link("/watchlist", sort=chosen, **kept),
+                    "unsure": _link("/watchlist", only=UNSURE, sort=chosen, **kept),
                 },
             },
         )
@@ -582,6 +592,7 @@ def create_app() -> FastAPI:
         old_only: str = Query("", alias="nur"),
         old_sort: str = Query("", alias="sortiert"),
         series: str = "",
+        medium: str = "",
     ) -> HTMLResponse:
         # `nur=unklar` und `sortiert` sind die alten Namen (#70); ein
         # Lesezeichen führt weiter zur selben Liste.
@@ -593,6 +604,7 @@ def create_app() -> FastAPI:
                 existing=existing, already=already,
                 # „Alle Reihen" schickt einen leeren Wert.
                 series=int(series) if series.isdigit() else None,
+                medium=medium,
             )
         except ConfigError as exc:
             return TEMPLATES.TemplateResponse(

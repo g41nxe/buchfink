@@ -113,7 +113,8 @@
          title="nur diese Reihe zeigen">{{ f.name }}</a>
       {% else %}{{ f.name }}{% endif %}
       <span class="font-normal text-soft tabular-nums"
-            title="{{ f.owned }} von {{ f.known }} bekannten Bänden hast du">{{ f.owned }} von {{ f.known }}</span>
+            {%- if f.missing %} title="Band {{ f.missing | join(', ') }} kennt keine Quelle"{% endif %}
+            >{{ f.owned }} von {{ f.known }} hast du</span>
       <form method="post" action="/series/{{ f.id }}/watch" class="inline">
         <input type="hidden" name="watch" value="0">
         <input type="hidden" name="back" value="/watchlist">
@@ -128,7 +129,12 @@
 </section>
 {% endif %}
 
-{% if not entries and not series %}
+{% if not entries and medium and not only_unsure %}
+<p class="mb-4 rounded-lg border border-rule bg-card px-3 py-2 text-sm text-soft">
+  Kein Titel mit {{ "Hörbuch" if medium == "audiobook" else "Buch" }} — <a href="{{ links.everything }}"
+  class="text-accent underline">alle zeigen</a>.</p>
+{% endif %}
+{% if not entries and not series and not medium %}
 <p class="py-3 text-sm text-soft italic">Noch nichts auf der Watchlist.</p>
 {% else %}
 {# Die Reihenfolge gilt wörtlich: nach Preis sortiert stehen auch offene
@@ -137,15 +143,32 @@
 {% set sort_fields %}
 {% if only_unsure %}<input type="hidden" name="only" value="unsure">{% endif %}
 {% if series %}<input type="hidden" name="series" value="{{ series }}">{% endif %}
+{% if medium %}<input type="hidden" name="medium" value="{{ medium }}">{% endif %}
 {% endset %}
 <div class="mb-4 flex flex-wrap items-center gap-2 border-b border-rule pb-3">
   {{ sort_select(orders, sort, "/watchlist", sort_fields) }}
-  {# Nach Reihe filtern (#85): ein Auswahlfeld wie die Sortierung, ein
-     GET-Formular — die Adresse trägt die Wahl. Nur, wo es Reihen gibt. #}
-  {% if series_choices %}
-  <form method="get" action="/watchlist" class="flex w-full items-center gap-2 sm:w-auto">
+  {# Nach Reihe (#85) und Typ (ADR 46) filtern: Auswahlfelder wie die
+     Sortierung, ein GET-Formular — die Adresse trägt die Wahl, und die beiden
+     gelten zusammen. Nur, wo es etwas zu wählen gibt. #}
+  {% if series_choices or medium_choices %}
+  <form method="get" action="/watchlist"
+        class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
     {% if only_unsure %}<input type="hidden" name="only" value="unsure">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
+    {% if medium_choices %}
+    <label class="flex w-full items-center gap-2 sm:w-auto">
+      <span class="shrink-0 text-xs text-soft">Typ</span>
+      <select name="medium" onchange="this.form.submit()"
+              class="h-10 w-full rounded border border-field-border bg-card px-2 text-sm text-ink
+                     outline-none focus:border-accent sm:h-8 sm:w-auto">
+        <option value="">alle</option>
+        {% for value, name, count in medium_choices %}
+        <option value="{{ value }}"{% if value == medium %} selected{% endif %}>{{ name }} ({{ count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if series_choices %}
     <label class="flex w-full items-center gap-2 sm:w-auto">
       <span class="shrink-0 text-xs text-soft">Reihe</span>
       <select name="series" onchange="this.form.submit()"
@@ -158,6 +181,7 @@
         {% endfor %}
       </select>
     </label>
+    {% endif %}
     <noscript>
       <button type="submit"
               class="tap inline-flex h-10 items-center rounded border border-rule bg-button px-3
