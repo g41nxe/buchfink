@@ -385,3 +385,102 @@ def test_the_report_labels_the_audiobook() -> None:
     details = [e.detail for s in digest.sections for e in s.entries]
     assert len(details) == 2
     assert all(d and d.startswith("Hörbuch, ungekürzt: ") for d in details)
+
+
+# --- was mit dem Fund mitgeht (Review vom 26.12.2026) --------------------------------
+
+
+@pytest.mark.parametrize("kind", ["watching", "owned"])
+def test_the_book_shows_its_audiobook_at_once(client: TestClient, db: Store, kind: str) -> None:
+    """Die Sichtung des Funds trägt keine Buchnummer. Ein besessenes Buch wird
+    nie geprüft — ohne Nachschlagen bliebe seine Seite für immer leer."""
+    seen(db, numbered())
+    book_id = decide(db, kind, "onleihe:177")
+
+    body = client.get(f"/book/{book_id}").text
+
+    assert 'data-medium="Hörbuch"' in body and "ungekürzt" in body
+    assert len(db.observations_for_book(load_settings().slug, book_id)) == 1
+
+
+def test_the_verdict_goes_with_the_find(db: Store, monkeypatch) -> None:
+    from ebook_watchlist.judging.portrait import Portrait
+    from ebook_watchlist.judging.ratings import book_subject
+
+    monkeypatch.setattr(triage, "_stamp", lambda: "stempel")
+    seen(db, numbered())
+    db.put_portrait(f"isbn:{AUDIO}", Portrait(known=True, fingerprint="stempel"), now=NOW)
+
+    book_id = decide(db, "watching", "onleihe:177")
+
+    assert db.portrait(book_subject(book_id), "stempel") is not None
+
+
+def test_the_picture_goes_with_the_find_until_a_book_has_one(db: Store, data_dir: Path) -> None:
+    """Quadratisch ist besser als nichts, aber ein Buchbild löst es immer ab —
+    auch ein kleineres."""
+    from dataclasses import replace
+
+    from ebook_watchlist import covers
+
+    folder = paths.covers_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    audio, small = "https://od.invalid/gross.jpg", "https://beam.invalid/klein.jpg"
+    for url in (audio, small):
+        (folder / covers.file_name(url)).write_bytes(b"x" * 5000)
+    seen(db, replace(numbered(), cover_url=audio))
+
+    book_id = decide(db, "watching", "onleihe:177")
+    row = db.book(book_id)
+    assert row is not None and row.cover_file == covers.file_name(audio)
+
+    covers.fetch_for_books(db, Client(""), [  # type: ignore[arg-type]
+        replace(book(), book_id=book_id, cover_url=small)])
+    row = db.book(book_id)
+    assert row is not None and row.cover_file == covers.file_name(small)
+
+
+def test_a_decision_is_no_search(db: Store) -> None:
+    """Gesucht hat niemand: der nächste Lauf sucht die anderen Fassungen, und
+    was sie entschieden hat, bleibt dabei stehen."""
+    from ebook_watchlist.config import WatchlistEntry
+
+    seen(db, numbered())
+    book_id = decide(db, "watching", "onleihe:177")
+    before = db.audiobook_links(book_id, "onleihe")
+    asked = []
+
+    class Searching(Library):
+        def find_audiobooks(self, entry):
+            asked.append(entry.title)
+            return ["https://voebb.onleihe.de/mediaInfo,0-0-999-200-0.html"]
+
+        def check(self, entry):
+            return None
+
+    context = RunContext(profile_slug=load_settings().slug, store=db, now=NOW)
+    Searching()._audiobooks(WatchlistEntry(title="Koma", author="Jo Nesbø"), context)
+
+    after = db.audiobook_links(book_id, "onleihe")
+    assert asked == ["Koma"] and before is not None and after is not None
+    assert set(after.urls) > set(before.urls)
+
+
+def test_watching_a_series_leaves_audiobooks_out(db: Store) -> None:
+    from dataclasses import replace
+
+    from ebook_watchlist.catalog import series_watch
+
+    volumes = [replace(o, series="Harry Hole", series_index="10") for o in (find(), book())]
+    seen(db, *volumes)
+    series_id = db.series_known()[BOOK][0]
+
+    assert [isbn for isbn, *_ in db.series_volumes(series_id)] == [BOOK]
+    assert series_watch.watch(db, load_settings().slug, series_id, now=NOW) == 1
+
+
+def test_a_bundle_finds_the_book_not_its_audiobook(db: Store) -> None:
+    seen(db, book())
+    seen(db, find())
+
+    assert set(db.title_index("test").values()) == {BOOK}

@@ -27,7 +27,8 @@ from ..covers import CoverStore, file_name
 from ..deals import is_strong_deal
 from ..diff import worth_announcing
 from ..judging.judge import load_judge
-from ..judging.ratings import subject_of
+from ..judging.portrait import VocabularyError, fingerprint, load_vocabulary
+from ..judging.ratings import book_subject, subject_of
 from ..junk import is_junk, is_short_story
 from ..language import is_foreign, language_finder, language_name, language_of_isbn
 from ..matching.bundles import looks_like_bundle, volume_titles
@@ -673,18 +674,22 @@ def decide(
             if observation.url:
                 store.put_audiobooks(
                     book.id, observation.source,
-                    (*(known.urls if known else ()), observation.url), now)
-            decided += 1
-            continue
-        store.put_book_source(
-            book.id,
-            observation.source,
-            outcome="confirmed",
-            url=observation.url,
-            source_item_id=observation.source_item_id,
-            resolved_at=now,
-            reason="aus der Triage",
-        )
+                    (*(known.urls if known else ()), observation.url),
+                    # Eine Entscheidung ist keine Suche: der nächste Lauf holt
+                    # sie nach und findet die anderen Fassungen.
+                    known.searched_at if known else datetime.min)
+            if book.isbn is None:
+                _keep_portrait(store, observation, book.id, now)
+        else:
+            store.put_book_source(
+                book.id,
+                observation.source,
+                outcome="confirmed",
+                url=observation.url,
+                source_item_id=observation.source_item_id,
+                resolved_at=now,
+                reason="aus der Triage",
+            )
         # Das Titelbild liegt schon auf der Platte — geholt wurde es fuer den
         # Stapel, und geholt wird hier nichts (ADR 3). Ohne diese Zeile verlor
         # ein Fund beim Uebergang zur Watchlist sein Bild: der Stapel rechnet
@@ -695,6 +700,23 @@ def decide(
             store.set_cover(book.id, cover)
         decided += 1
     return decided
+
+
+def _stamp() -> str | None:
+    """Unter welchem Fingerabdruck Steckbriefe gerade gelten."""
+    try:
+        return fingerprint(load_vocabulary())
+    except VocabularyError:
+        return None
+
+
+def _keep_portrait(store: Store, observation: Observation, book_id: int, now: datetime) -> None:
+    """Der Steckbrief hängt an der ISBN des Hörbuchs, und die bekommt das Buch
+    nicht. Ohne Abschrift stünde es unbeurteilt da und kostete einen neuen."""
+    stamp = _stamp()
+    portrait = store.portrait(subject_of(observation), stamp) if stamp else None
+    if portrait is not None:
+        store.put_portrait(book_subject(book_id), portrait, now=now)
 
 
 def _subject_of_item(item: Suggestion) -> str:

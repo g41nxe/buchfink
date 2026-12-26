@@ -601,7 +601,8 @@ class LibrarySource(ResolvingSource):
                 if searched is None:
                     return []
                 context.audiobook_searches[self.name] = spent + 1
-                urls = tuple(searched[:MAX_RECORDINGS])
+                # Was sie selbst als Fund entschieden hat, bleibt dabei.
+                urls = tuple(dict.fromkeys((*searched, *urls)))[:MAX_RECORDINGS]
                 context.store.put_audiobooks(book_id, self.name, urls, context.now)
             found = [
                 self.check(dataclasses.replace(

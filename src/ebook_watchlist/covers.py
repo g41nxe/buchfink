@@ -203,7 +203,10 @@ def fetch_for_books(store: Store, client: HttpClient, observations: Sequence[Obs
             # Art, ein Platzhalterbild zu vermeiden.
             print(f"Titelbild {book_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
-        if name and _better(covers, name, than=book.cover_file):
+        # Das Bild eines Hörbuchs ist ein Notbehelf und weicht jedem Buchbild.
+        stopgap = book.cover_file and book.cover_file in {
+            file_name(url) for url in store.audiobook_covers(book_id)}
+        if name and (stopgap or _better(covers, name, than=book.cover_file)):
             store.set_cover(book_id, name)
 
 

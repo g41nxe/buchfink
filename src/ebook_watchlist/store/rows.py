@@ -1002,6 +1002,17 @@ def _file_audiobook_work(session: Session, isbn: str, book_id: int) -> None:
         entry.key = key
 
 
+def audiobook_items(session: Session, book_ids) -> set[tuple[str, str]]:
+    """``(Quelle, Nummer)`` der Hörbücher dieser Bücher."""
+    return {
+        (row.source, item_id)
+        for row in session.scalars(
+            select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(book_ids)))
+        for url in json.loads(row.urls)
+        if (item_id := item_id_in(url))
+    }
+
+
 def _file_found_audiobook_work(
     session: Session, isbn: str, author: str | None, title: str | None
 ) -> None:

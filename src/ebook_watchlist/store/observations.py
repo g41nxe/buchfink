@@ -19,6 +19,7 @@ from .rows import (
     BookSourceRow,
     ObservationRow,
     _to_observation,
+    audiobook_items,
 )
 
 
@@ -116,30 +117,30 @@ class ObservationsMixin(StoreCore):
         if not wanted:
             return {}
         with self.session() as session:
-            linked = {
-                (row.book_id, row.source): set(json.loads(row.urls))
-                for row in session.scalars(
-                    select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(wanted)))
-            }
+            # Über die Adresse, nicht über ``book_id``: ein Fund, über den sie
+            # eben entschieden hat, wurde ohne Buch gesehen.
+            linked: dict[tuple[str, str], list[int]] = {}
+            for link in session.scalars(
+                select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(wanted))
+            ):
+                for url in json.loads(link.urls):
+                    linked.setdefault((link.source, url), []).append(link.book_id)
             latest_ids = (
                 select(func.max(ObservationRow.id))
                 .where(
                     ObservationRow.profile_slug == profile_slug,
-                    ObservationRow.book_id.in_(wanted),
+                    ObservationRow.url.in_({url for _, url in linked}),
                     ObservationRow.medium == str(Medium.AUDIOBOOK),
                 )
-                .group_by(ObservationRow.book_id, ObservationRow.source,
-                          ObservationRow.source_item_id)
+                .group_by(ObservationRow.source, ObservationRow.source_item_id)
             )
             found: dict[int, list[Observation]] = {}
             for row in session.scalars(
                 select(ObservationRow).where(ObservationRow.id.in_(latest_ids))
                 .order_by(ObservationRow.id)
             ):
-                if row.book_id is not None and row.url in linked.get(
-                    (row.book_id, row.source), ()
-                ):
-                    found.setdefault(row.book_id, []).append(_to_observation(row))
+                for book_id in linked.get((row.source, row.url or ""), ()):
+                    found.setdefault(book_id, []).append(_to_observation(row))
         return found
 
     def observations_for_book(
@@ -167,6 +168,9 @@ class ObservationsMixin(StoreCore):
                     BookSourceRow.source_item_id.is_not(None),
                 )
             ).all()
+            # Auch seine Hörbücher: ein Fund davon wurde ebenso ohne Buch gesehen.
+            pairs = {(source, item_id) for source, item_id in pairs}
+            pairs |= audiobook_items(session, [book_id])
             clauses = [ObservationRow.book_id == book_id]
             clauses += [
                 and_(

@@ -56,19 +56,9 @@ from .rows import (
     _file_work,
     _work_book_subjects,
     _work_siblings,
+    audiobook_items,
     item_id_in,
 )
-
-
-def _audiobook_items(session: Session, book_ids) -> set[tuple[str, str]]:
-    """``(Quelle, Nummer)`` der Hörbücher dieser Bücher."""
-    return {
-        (row.source, item_id)
-        for row in session.scalars(
-            select(AudiobookSearchRow).where(AudiobookSearchRow.book_id.in_(book_ids)))
-        for url in json.loads(row.urls)
-        if (item_id := item_id_in(url))
-    }
 
 
 class CatalogMixin(ObservationsMixin):
@@ -403,7 +393,9 @@ class CatalogMixin(ObservationsMixin):
         stmt = (
             select(ObservationRow.isbn, ObservationRow.title, ObservationRow.author)
             .where(ObservationRow.profile_slug == profile_slug,
-                   ObservationRow.isbn.is_not(None), ObservationRow.author.is_not(None))
+                   ObservationRow.isbn.is_not(None), ObservationRow.author.is_not(None),
+                   # Ein Hörbuch heißt wie das Buch, ist aber nicht der Band.
+                   ObservationRow.medium.is_distinct_from(str(Medium.AUDIOBOOK)))
             .order_by(ObservationRow.id)
         )
         with self.session() as session:
@@ -553,6 +545,12 @@ class CatalogMixin(ObservationsMixin):
             isbns = set(session.scalars(
                 select(SeriesEntryRow.isbn).where(SeriesEntryRow.series_id == series_id)
             ))
+            # Ein Hörbuch ist kein weiterer Band: als Buch angelegt, stand *Koma*
+            # zweimal auf der Watchlist (ADR 46).
+            seen = select(ObservationRow.isbn).where(ObservationRow.isbn.in_(isbns))
+            audio = ObservationRow.medium == str(Medium.AUDIOBOOK)
+            isbns -= set(session.scalars(seen.where(audio))) - set(session.scalars(
+                seen.where(ObservationRow.medium.is_distinct_from(str(Medium.AUDIOBOOK)))))
             named: dict[str, tuple[str, str | None, str | None]] = {}
             covers: dict[str, str] = {}
             for isbn, title, author, cover_url in session.execute(
@@ -871,7 +869,7 @@ class CatalogMixin(ObservationsMixin):
                 )
             )
             items = {(row[0], row[1]) for row in session.execute(stmt)}
-            return items | _audiobook_items(session, (
+            return items | audiobook_items(session, (
                 select(BookRelationRow.book_id)
                 .where(BookRelationRow.profile_slug == profile_slug,
                        BookRelationRow.active.is_(True))
@@ -922,7 +920,7 @@ class CatalogMixin(ObservationsMixin):
                         BookSourceRow.source_item_id.is_not(None),
                     )
                 )
-            } | _audiobook_items(session, dismissed)
+            } | audiobook_items(session, dismissed)
             isbns = {
                 row[0]
                 for row in session.execute(
@@ -1206,6 +1204,17 @@ class CatalogMixin(ObservationsMixin):
             row.searched_at = now
             row.urls = json.dumps(list(dict.fromkeys(urls)))
             session.commit()
+
+    def audiobook_covers(self, book_id: int) -> set[str]:
+        """Die Bildadressen seiner Hörbücher — Notbehelf, kein Buchbild."""
+        with self.session() as session:
+            urls = {url for row in session.scalars(
+                select(AudiobookSearchRow).where(AudiobookSearchRow.book_id == book_id))
+                for url in json.loads(row.urls)}
+            covers = session.scalars(
+                select(ObservationRow.cover_url).where(
+                    ObservationRow.url.in_(urls), ObservationRow.medium == str(Medium.AUDIOBOOK)))
+            return {url for url in covers if url}
 
     def is_no_book(self, book_id: int, source: str, url: str, now: datetime) -> None:
         """Was als Buch zugeordnet war, ist ein Hörbuch: es wandert hinüber, und
