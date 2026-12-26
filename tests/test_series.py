@@ -211,6 +211,8 @@ def test_a_number_right_after_the_series_name_is_the_volume(title: str, series: 
     ("Oktoberrevolution 1967", "Memoranda"),
     ("Babel-17", "Carcosa"),
     ("Metro 2033", "Metro"),
+    # Eine Anzahl, kein Band: dahinter steht, was gezählt wird.
+    ("Sherlock Holmes: 12 Fälle", "Sherlock Holmes"),
     ("Station 11", None),
     ("Zwölf Nächte", "Zwölf Nächte"),
 ])

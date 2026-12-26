@@ -344,6 +344,8 @@ def _card_volume(card: Candidate) -> str | None:
     subtitle = (card.subtitle or "").strip()
     if re.fullmatch(r"\d{1,2}", subtitle):
         return subtitle
+    if re.search(r"\bab\s+\d{1,2}\b", subtitle, re.IGNORECASE):
+        return None  # „ab 10" ist ein Alter
     number = volume_of(subtitle.split(" - ")[-1])
     return str(number) if number else None
 

@@ -130,12 +130,13 @@ class Suggestion:
     medium: Medium = Medium.BOOK
     #: Die Hörbücher des Werks, freie zuerst (ADR 46).
     audiobooks: tuple[AudiobookOffer, ...] = ()
-    #: Wo es das Werk gibt: ``library``, ``shop`` oder beides — auch wenn die
-    #: Zeile nur eine der Ausgaben zeigt.
-    places: frozenset[str] = frozenset()
+    #: Wo es das Werk als was gibt: (``library`` oder ``shop``, Medium) — auch
+    #: wenn die Zeile nur eine der Ausgaben zeigt. Als Paar: ein Buch im Shop
+    #: und das Hörbuch in der Bibliothek sind kein Buch in der Bibliothek.
+    offers: frozenset[tuple[str, Medium]] = frozenset()
 
-    def exists_as(self, medium: Medium) -> bool:
-        return bool(self.audiobooks) if medium is Medium.AUDIOBOOK else self.medium is medium
+    def exists_as(self, medium: Medium | None, place: str | None = None) -> bool:
+        return any(medium in (None, m) and place in (None, p) for p, m in self.offers)
 
     @property
     def byline(self) -> str | None:
@@ -345,7 +346,7 @@ def _suggestion(
         deal=is_strong_deal(observation.price_cents, settings),
         source_label=registry.label(settings, observation.source),
         source_category=(place := registry.category(settings, observation.source)),
-        places=frozenset({place}),
+        offers=frozenset({(place, observation.medium)}),
         why=why_shown(observation, kinds),
         why_short=short_why(observation),
         stars=verdict.stars if verdict else None,
@@ -428,8 +429,8 @@ def _one_per_work(
         audiobooks = tuple(sorted(
             dict.fromkeys(a for item in (winner, *others) for a in item.audiobooks),
             key=lambda offer: not offer.free))
-        places = frozenset().union(*(item.places for item in (winner, *others)))
-        rows.append(replace(winner, also=also, audiobooks=audiobooks, places=places))
+        offers = winner.offers.union(*(item.offers for item in others))
+        rows.append(replace(winner, also=also, audiobooks=audiobooks, offers=offers))
     return rows
 
 
@@ -577,16 +578,15 @@ def pending(
     # Jedes Feld zählt, was nach der Wahl im anderen übrig bleibt; ob es etwas
     # zu wählen gibt, entscheidet der ganze Stapel — sonst verschwände das
     # Feld, sobald das andere gewählt ist.
-    here = [item for item in items if place is None or place in item.places]
-    of_type = [item for item in items if medium is None or item.exists_as(medium)]
     by_medium = tuple(
-        (value, name, sum(item.exists_as(Medium(value)) for item in here))
+        (value, name, sum(item.exists_as(Medium(value), place) for item in items))
         for value, name, _ in medium_choices(items)
     )
     by_place = tuple(
-        (value, name, sum(value in item.places for item in of_type)) for value, name in PLACES
-    ) if place or len(frozenset().union(*(item.places for item in items))) > 1 else ()
-    items = [item for item in here if medium is None or item.exists_as(medium)]
+        (value, name, sum(item.exists_as(medium, value) for item in items))
+        for value, name in PLACES
+    ) if place or len({where for item in items for where, _ in item.offers}) > 1 else ()
+    items = [item for item in items if item.exists_as(medium, place)]
     named = store.series_of(item.isbn for item in items if item.isbn)
     maybe = series_watch.maybe_volumes(store, settings.slug)
     items = [

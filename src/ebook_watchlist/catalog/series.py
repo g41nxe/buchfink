@@ -112,8 +112,7 @@ def series_from_title(title: str | None, subtitle: str | None) -> tuple[str, str
 
 
 #: Was zwischen dem Namen der Reihe und der Bandnummer stehen darf.
-_BEFORE_THE_NUMBER = frozenset({"reihe", "serie", "trilogie", "saga", "zyklus",
-                                "band", "bd", "teil", "buch", "folge"})
+_BEFORE_THE_NUMBER = "reihe|serie|trilogie|saga|zyklus|band|bd|teil|buch|folge"
 
 
 def volume_after_name(title: str, series: str) -> int | None:
@@ -123,19 +122,17 @@ def volume_after_name(title: str, series: str) -> int | None:
     3)". Eine nackte Zahl allein sagt nichts („Station 11"); hinter dem Namen,
     den die Quelle selbst als Reihe nennt, ist sie der Band.
     """
-    words = re.findall(r"\w+", title.casefold())
     name = re.findall(r"\w+", series_key(series))
     if not name:
         return None
-    for start in range(len(words) - len(name)):
-        if words[start:start + len(name)] != name:
-            continue
-        rest = words[start + len(name):]
-        while rest and rest[0] in _BEFORE_THE_NUMBER:
-            rest = rest[1:]
-        if rest and re.fullmatch(r"\d{1,2}", rest[0]):
-            return int(rest[0])
-    return None
+    # Hinter der Zahl endet der Titel, oder es folgt ein Satzzeichen: „Sherlock
+    # Holmes: 12 Fälle" zählt Fälle, keine Bände.
+    hit = re.search(
+        rf"\b{r'\W+'.join(map(re.escape, name))}\W+(?:(?:{_BEFORE_THE_NUMBER})\W+)*"
+        r"(\d{1,2})(?=\s*(?:$|[^\w\s]))",
+        title.casefold(),
+    )
+    return int(hit.group(1)) if hit else None
 
 
 def _witness(name: str, volume: str) -> tuple[str, str] | None:

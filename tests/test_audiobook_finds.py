@@ -514,3 +514,25 @@ def test_a_subtitle_that_is_only_a_small_number_is_the_volume() -> None:
 
     assert volumes["Caldera"] == "7"
     assert volumes["Die Kälte"] is None
+
+
+def test_an_age_in_the_subtitle_is_no_volume() -> None:
+    page = fixture("onleihe/category-list.html").replace(
+        "Voraussichtlich verfügbar ab:", "Verfügbar").replace("Schweden-Krimi", "Krimi ab 10")
+    everything = onleihe.OnleiheList("x", "Liste", fiction_only=False)
+    volumes = {o.title: o.series_index for o in onleihe.parse_list(page, everything)}
+
+    assert volumes["Falsche Spur"] is None
+
+
+def test_type_and_place_mean_the_same_edition(db: Store) -> None:
+    """Das Buch gibt es nur im Shop, das Hörbuch nur in der Bibliothek: „Buch in
+    der Bibliothek" ist es nicht (Review 26.12.2026)."""
+    seen(db, find(), book())
+
+    assert pile(db, medium=Medium.BOOK, place="library").total == 0
+    assert pile(db, medium=Medium.AUDIOBOOK, place="shop").total == 0
+    both = pile(db, medium=Medium.AUDIOBOOK, place="library")
+    assert both.total == 1
+    assert both.medium_choices == (("book", "Buch", 0), ("audiobook", "Hörbuch", 1))
+    assert both.place_choices == (("library", "Bibliothek", 1), ("shop", "Shop", 0))
