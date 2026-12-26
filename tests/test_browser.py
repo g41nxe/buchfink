@@ -225,6 +225,36 @@ def test_a_long_word_in_the_reason_stays_on_the_page(server: str, page, monkeypa
     _no_sideways_scroll(page)
 
 
+def test_owning_asks_for_the_medium(server: str, page) -> None:
+    """„Hab ich“ fragt nach, wo es ein Hörbuch gibt; Abbrechen ändert nichts."""
+    from ebook_watchlist.config import load_settings
+    from ebook_watchlist.models import Medium
+
+    store, slug = Store(paths.db_path()), load_settings().slug
+    book = store.find_or_create_book(isbn=None, title="Das Hörbeispiel", author="Wer", now=NOW)
+    store.put_relation(slug, book.id, "watching", now=NOW)
+    store.append(store.start_run(slug, "test", NOW), slug, [Observation(
+        source="onleihe", source_item_id="h1", title=book.title, author="Wer", book_id=book.id,
+        match_reason=MatchReason.WATCHLIST, url="https://lib.invalid/h1",
+        medium=Medium.AUDIOBOOK)], NOW)
+    store.put_audiobooks(book.id, "onleihe", ["https://lib.invalid/h1"], NOW)
+
+    page.goto(server + "/watchlist")
+    have = page.locator(f"#entry-{book.id}").get_by_role("button", name="Hab ich")
+    dialog = page.locator("#medium-dialog")
+    have.click()
+    dialog.get_by_text("Das Hörbeispiel").wait_for()
+    assert not dialog.get_by_text("hab ich nicht mehr").is_visible()
+    dialog.get_by_role("button", name="Abbrechen").click()
+    assert page.locator(f"#entry-{book.id}").count() == 1
+
+    have.click()
+    _no_sideways_scroll(page)
+    dialog.get_by_role("button", name="Hörbuch").click()
+    page.get_by_text("als Hörbuch vorhanden vermerkt").wait_for()
+    assert page.locator(f"#entry-{book.id}").count() == 0
+
+
 # --- hell und dunkel -------------------------------------------------------------
 
 

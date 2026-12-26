@@ -13,7 +13,12 @@ Die Prüfung gehört in den Lader, nicht ins Schema.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterable
 from enum import StrEnum
+from typing import Any
+
+from .models import Medium
 
 
 class RelationKind(StrEnum):
@@ -116,6 +121,41 @@ DONE_LABELS: dict[str, str] = {
 }
 
 
+#: Wie ein Medium gegenüber der Leserin heißt (ADR 46).
+MEDIUM_LABELS: dict[Medium, str] = {Medium.BOOK: "Buch", Medium.AUDIOBOOK: "Hörbuch"}
+
+#: Was die Nachfrage „Was hast du davon?" schickt. Ohne Nachfrage kommt nichts,
+#: und das heißt Buch: gefragt wird nur, wo es auch ein Hörbuch gibt.
+MEDIA_ANSWERS: dict[str, tuple[Medium, ...]] = {
+    "": (Medium.BOOK,),
+    "book": (Medium.BOOK,),
+    "audiobook": (Medium.AUDIOBOOK,),
+    "both": (Medium.BOOK, Medium.AUDIOBOOK),
+}
+
+
+def media_of(relation: Any) -> tuple[Medium, ...]:
+    """In welchen Medien sie es hat. Ohne Angabe ist es das Buch: so standen
+    alle Einträge da, bevor es Hörbücher gab (ADR 46)."""
+    try:
+        named = json.loads(relation.details or "{}").get("media")
+    except ValueError:  # pragma: no cover - defekte Zeile
+        named = None
+    return tuple(m for m in Medium if m in (named or (Medium.BOOK,)))
+
+
+def media_label(media: Iterable[Medium]) -> str:
+    """„Buch", „Hörbuch" oder „Buch und Hörbuch"."""
+    return " und ".join(MEDIUM_LABELS[m] for m in media)
+
+
+def media_answer(media: Iterable[Medium]) -> str:
+    """Der Wert der Nachfrage zu diesen Medien — die Umkehrung von
+    :data:`MEDIA_ANSWERS`."""
+    wanted = tuple(media)
+    return next(key for key, value in MEDIA_ANSWERS.items() if key and value == wanted)
+
+
 def labelled_actions(*kinds: RelationKind) -> tuple[tuple[str, str], ...]:
     """``(schluessel, knopfwort)`` in der angegebenen Reihenfolge."""
     return tuple((str(kind), ACTION_LABELS[kind]) for kind in kinds)
@@ -185,16 +225,23 @@ def check_details(key: str, details: dict) -> dict:
     """
     unknown = set(details) - {
         "tier", "sources", "note", "restrict", "known_missing", "reasons", "removed",
-        "series", "series_ended", "name",
+        "series", "series_ended", "name", "media",
     }
     if unknown:
         raise ConfigurationError(
             f"unbekannte Angaben zu {key!r}: {', '.join(sorted(unknown))} "
-            "(bekannt: known_missing, name, note, reasons, removed, restrict, series, "
+            "(bekannt: known_missing, media, name, note, reasons, removed, restrict, series, "
             "series_ended, sources, tier)"
         )
     if "removed" in details and not isinstance(details["removed"], bool):
         raise ConfigurationError(f"'removed' bei {key!r} ist ja oder nein")
+    media = details.get("media")
+    if media is not None and not (
+        isinstance(media, list) and media and set(media) <= {str(m) for m in Medium}
+    ):
+        raise ConfigurationError(
+            f"'media' bei {key!r} muss eine Liste aus {', '.join(Medium)} sein, nicht {media!r}"
+        )
     reasons = details.get("reasons")
     if reasons is not None and not (
         isinstance(reasons, dict)

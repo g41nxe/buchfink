@@ -194,6 +194,8 @@ class OwnedBook:
     title: str
     author: str | None = None
     note: str | None = None
+    #: ``["audiobook"]`` oder beide — leer heißt Buch (ADR 46). Nur im Export.
+    media: tuple[str, ...] = ()
 
 
 def _load_yaml(path: Path, what: str) -> Any:

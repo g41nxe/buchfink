@@ -182,6 +182,8 @@ def sow(store: Store, settings: Settings, seed: Seed, watchlist: list[WatchlistE
         # bittet um Gegenprüfung, ob dieser Titel im Handel so heißt. Genau das
         # gehört an die Beziehung, wo die Leserin es beim Nachsehen findet.
         details = {"note": entry.note} if entry.note else {}
+        if entry.media:
+            details |= {"media": list(entry.media)}
         if _put_missing_relation(
             store, settings.slug, book.id, str(RelationKind.OWNED), now=at, **details
         ):

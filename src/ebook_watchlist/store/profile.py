@@ -17,7 +17,8 @@ from sqlalchemy.exc import IntegrityError
 from ..judging.facets import Counterweight, Facet, Liked, ReadingProfile
 from ..judging.portrait import Portrait, to_current, to_stored
 from ..judging.ratings import RATING_ORIGINS
-from ..relations import check_details, check_interest_key, check_relation_kind
+from ..models import Medium
+from ..relations import RelationKind, check_details, check_interest_key, check_relation_kind
 from .catalog import CatalogMixin
 from .rows import (
     _BEST_PORTRAIT_FIRST,
@@ -646,6 +647,22 @@ class ProfileMixin(CatalogMixin):
             for row in rows:
                 session.expunge(row)
             return rows
+
+    def put_owned(
+        self, profile_slug: str, book_id: int, media: Iterable[Medium], *, now: datetime
+    ) -> None:
+        """*Hab ich*, in diesen Medien (ADR 46). Notizen bleiben, eine frühere
+        Antwort nicht: was sie jetzt sagt, gilt."""
+        kind = str(RelationKind.OWNED)
+        row = next((r for r in self.relations_of(profile_slug, book_id) if r.kind == kind), None)
+        details = json.loads(row.details or "{}") if row is not None else {}
+        details.pop("media", None)
+        named = [str(m) for m in media]
+        # Nur das Buch ist der Normalfall und braucht keine Angabe.
+        if named != [str(Medium.BOOK)]:
+            details["media"] = named
+        self.put_relation(profile_slug, book_id, kind, now=now)
+        self.set_relation_details(profile_slug, book_id, kind, details, now=now)
 
     def deactivate_relation(
         self, profile_slug: str, book_id: int, kind: str, *, now: datetime

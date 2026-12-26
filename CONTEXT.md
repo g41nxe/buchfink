@@ -71,7 +71,7 @@ so "watched until you bought it" stays visible.
 | kind | deutsch (the state) | on the button | what it says |
 | --- | --- | --- | --- |
 | `watching` | in Beobachtung | Beobachten | on the Watchlist, reported at every price |
-| `owned` | im Besitz | Hab ich | the reader has it, in this Medium (ADR 46) |
+| `owned` | im Besitz | Hab ich | the reader has it, in the Media named with it; none named means *Buch* (ADR 46) |
 | `liked` | Mag ich | Mag ich | read, and it was good |
 | `disliked` | Kein Interesse | Doof | read, and it was not |
 | `dismissed` | Ausgeschlossen | Ausschließen | never offer this book again |

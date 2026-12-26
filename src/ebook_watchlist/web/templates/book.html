@@ -210,11 +210,15 @@
 <div class="grid grid-cols-6 gap-2 sm:flex sm:flex-wrap">
   {% for kind, label in kinds %}
   {% set on = kind in page.active_kinds %}
+  {# *Hab ich* fragt nach dem Medium, wo es ein Hörbuch gibt (ADR 46). Es sagt
+     dann auch, was gilt, und derselbe Knopf ändert es oder nimmt es zurück. #}
+  {% set asks = kind == "owned" and page.asks_medium %}
   <form method="post" action="/book/{{ page.book_id }}/relation"
-        class="{{ 'col-span-2' if loop.index <= 3 else 'col-span-3' }} sm:col-auto">
+        class="{{ 'col-span-2' if loop.index <= 3 else 'col-span-3' }} sm:col-auto"
+        {%- if asks %} data-ask-medium="{{ page.title }}"{% if on %} data-owned="{{ page.owned_answer }}"{% endif %}{% endif %}>
     <input type="hidden" name="kind" value="{{ kind }}">
-    <input type="hidden" name="active" value="{{ '0' if on else '1' }}">
-    {{ state_button(kind, label, icon=icons[kind], active=on,
+    <input type="hidden" name="active" value="{{ '0' if on and not asks else '1' }}">
+    {{ state_button(kind, label ~ (" · " ~ page.owned_label if asks and on else ""), icon=icons[kind], active=on,
                     extra="w-full sm:w-auto") }}
   </form>
   {% endfor %}

@@ -46,8 +46,11 @@ steht „Fassung unbekannt“ da, nie stillschweigend „ungekürzt“.
 
 - Besitz hängt an der Ausgabe (ADR 36) und damit am Medium. Was heute *Hab ich*
   trägt, zählt als Buch, gleich ob E-Book oder Papier.
-- Gibt es an der Stelle beide Medien, fragt der Knopf nach: Buch, Hörbuch oder
-  beides. Gibt es nur eines, bleibt es bei einem Klick.
+- Ist zu dem Buch ein Hörbuch bekannt, fragt der Knopf nach: Buch, Hörbuch oder
+  beides. Sonst bleibt es bei einem Klick, und der heißt Buch: ein gedrucktes
+  gibt es immer.
+- Gespeichert wird es als Angabe an der Beziehung (`media`, ADR 18), keine
+  eigene Art. Ohne Angabe heißt es Buch.
 - Wer es in einem der beiden Medien hat, für den ist es in Watchlist und Stapel
   erledigt; das andere Medium bietet der Abschnitt unten an.
 
@@ -78,6 +81,15 @@ einer Reihe sahen sie gleichrangig aus. Deshalb gilt überall:
 In der Zeile ist das Hörbuch eine zweite Gruppe neben dem Buch, die Zeile wird
 davon nicht höher. Die Buchseite hat je Medium eine Karte statt je Quellenart
 eine Kachel (#33), und „Ausgaben und Quellen“ je Ausgabe eine Zeile.
+
+### Filter nach Typ
+
+*Nachtrag vom 26.12.2026.* Erst schien ein Filter überflüssig, weil ohnehin
+beides gesucht wird. Die Leserin will aber gezielt nachsehen können, was es als
+Hörbuch gibt. Watchlist und Vorschläge bekommen ein Auswahlfeld „Typ“: alle,
+Buch, Hörbuch. „Hörbuch“ zeigt, wozu ein Hörbuch bekannt ist, „Buch“, was eine
+Quelle als Buch führt; was es in beiden gibt, steht unter beiden. Der Filter
+ändert nur die Ansicht, nicht, was gesucht oder gemeldet wird.
 
 ### Quellen
 

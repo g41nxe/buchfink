@@ -26,7 +26,14 @@ from .config import (
     WatchlistEntry,
     load_settings,
 )
-from .relations import InterestKey, RelationKind
+from .models import Medium
+from .relations import (
+    ConfigurationError,
+    InterestKey,
+    RelationKind,
+    check_details,
+    media_of,
+)
 from .seed import SeedReport, sow
 from .store import Store
 
@@ -64,7 +71,10 @@ def export(store: Store, settings: Settings) -> dict:
     for relation in store.relations(slug, kind=str(RelationKind.OWNED)):
         book = store.book(relation.book_id)
         if book is not None:
-            owned.append({"title": book.title, "author": book.author})
+            entry = {"title": book.title, "author": book.author}
+            if (media := media_of(relation)) != (Medium.BOOK,):
+                entry["media"] = [str(m) for m in media]
+            owned.append(entry)
     return {
         "settings": {
             key: value for key in EDITABLE if (value := getattr(settings, key)) is not None
@@ -98,6 +108,17 @@ def _watchlist(rows: list | None) -> list[WatchlistEntry]:
     return entries
 
 
+def _media(row: dict) -> tuple[str, ...]:
+    media = row.get("media")
+    if media is None:
+        return ()
+    try:
+        check_details("owned", {"media": media})
+    except ConfigurationError as exc:
+        raise ImportError_(f"owned: {row['title']}: {exc}") from exc
+    return tuple(media)
+
+
 def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> SeedReport:
     """Eine exportierte Datei einspielen.
 
@@ -124,7 +145,7 @@ def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> S
         genre_categories=list(data.get("genre_categories") or []),
     )
     owned = [
-        OwnedBook(title=str(row["title"]), author=row.get("author"))
+        OwnedBook(title=str(row["title"]), author=row.get("author"), media=_media(row))
         for row in data.get("owned") or [] if isinstance(row, dict) and row.get("title")
     ]
     return sow(store, settings, seed, _watchlist(data.get("watchlist")), owned=owned, now=now)

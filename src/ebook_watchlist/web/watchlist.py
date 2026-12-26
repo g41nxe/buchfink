@@ -18,7 +18,7 @@ from ..judging.judge import load_judge
 from ..judging.ratings import book_subject, subject_of
 from ..language import is_other_language, language_name
 from ..matching.bundles import looks_like_bundle
-from ..models import Availability, LinkOutcome, Observation
+from ..models import Availability, LinkOutcome, Medium, Observation
 from ..reasons import medium_label
 from ..relations import (
     DONE_LABELS,
@@ -27,6 +27,8 @@ from ..relations import (
     RelationKind,
     label_of,
     labelled_actions,
+    media_label,
+    media_of,
 )
 from ..sources import registry
 from ..store import Store
@@ -723,20 +725,29 @@ class Undo:
     book_id: int
     kind: str
     title: str
+    #: „Hörbuch", „Buch und Hörbuch" — beim bloßen Buch nichts (ADR 46).
+    media: str | None = None
 
     @property
     def done(self) -> str:
         """Was geschehen ist, als Satz — nicht das Knopfwort. Dieselbe Tabelle
         wie auf der Startseite, damit dort und hier dasselbe dasteht."""
+        if self.media:
+            return f"als {self.media} vorhanden vermerkt"
         return DONE_LABELS[self.kind]
 
 
-def undo_for(store: Store, book_id: int, kind: str) -> Undo | None:
+def undo_for(store: Store, profile_slug: str, book_id: int, kind: str) -> Undo | None:
     """Nichts, wenn die Adresse etwas nennt, das es nicht gibt."""
     if kind not in _FINISHING:
         return None
     book = store.book(book_id)
-    return Undo(book_id, kind, book.title) if book is not None else None
+    if book is None:
+        return None
+    media = next((media_of(r) for r in store.relations_of(profile_slug, book_id)
+                  if kind == str(RelationKind.OWNED) and r.kind == kind), (Medium.BOOK,))
+    return Undo(book_id, kind, book.title,
+                media=media_label(media) if Medium.AUDIOBOOK in media else None)
 
 
 def unfinish(
@@ -757,7 +768,8 @@ def unfinish(
 
 
 def finish(
-    store: Store, profile_slug: str, book_id: int, kind: str, *, now: datetime
+    store: Store, profile_slug: str, book_id: int, kind: str, *, now: datetime,
+    media: Sequence[Medium] = (Medium.BOOK,),
 ) -> None:
     """Einen Eintrag abschliessen: gekauft, oder nicht mehr interessant.
 
@@ -777,6 +789,10 @@ def finish(
         # Nichts über das Buch: kein Besitz, kein Ausschließen, kein Urteil.
         # Es darf wieder als Vorschlag kommen (#72).
         _mark_removed(store, profile_slug, book_id, True, now=now)
+    elif kind == str(RelationKind.OWNED):
+        # Wer es in einem der beiden Medien hat, für den ist der Eintrag
+        # erledigt (ADR 46).
+        store.put_owned(profile_slug, book_id, media, now=now)
     else:
         store.put_relation(profile_slug, book_id, kind, now=now)
     store.deactivate_relation(profile_slug, book_id, str(RelationKind.WATCHING), now=now)

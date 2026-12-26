@@ -10,6 +10,7 @@
    Adresse wie in Watchlist und Stapel. #}
 {% from "_cover.html" import cover %}
 {% from "_sort_select.html" import sort_select %}
+{% from "_medium_sign.html" import medium_sign %}
 
 {% block content %}
 <header class="mb-6">
@@ -48,6 +49,11 @@
           <span class="block truncate text-xs text-soft">{{ b.author or "unbekannt" }}{% if b.series %}
             · {{ b.series }}{% endif %}</span>
         </span>
+        {# Nur, wo ein Hörbuch dabei ist: sonst stünde in jeder Zeile dasselbe. #}
+        {% if b.has_audiobook %}
+        <span class="flex shrink-0 items-center gap-1.5">
+          {% if b.has_book %}{{ medium_sign() }}{% endif %}{{ medium_sign(audiobook=true) }}</span>
+        {% endif %}
         {% if b.stars is not none %}
         <span class="flex shrink-0 items-center gap-0.5 text-gold"
               aria-label="deine Sterne: {{ b.stars }} von 5" title="deine Sterne">

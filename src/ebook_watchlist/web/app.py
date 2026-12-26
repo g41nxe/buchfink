@@ -32,8 +32,8 @@ from ..catalog import series_watch
 from ..config import ConfigError, load_settings
 from ..genres import genre_label
 from ..judging.facets import GENERAL
-from ..models import LinkOutcome
-from ..relations import RelationKind
+from ..models import LinkOutcome, Medium
+from ..relations import MEDIA_ANSWERS, RelationKind
 from ..sources import registry
 from ..store import RunRow, Store
 from . import (
@@ -398,7 +398,9 @@ def create_app() -> FastAPI:
                     if undo_discovery
                     else None
                 ),
-                "undo_entry": watchlist.undo_for(store, undo, kind) if undo else None,
+                "undo_entry": (
+                    watchlist.undo_for(store, settings.slug, undo, kind) if undo else None
+                ),
                 "closings": watchlist.CLOSINGS,
                 # Der juengste Tagesbericht ist der Weg hinter "N Aenderungen";
                 # der Lauf-Knopf ist derselbe wie auf der Uebersicht.
@@ -547,7 +549,7 @@ def create_app() -> FastAPI:
                 "only_unsure": only_unsure,
                 "closings": watchlist.CLOSINGS,
                 "icons": symbols.RELATION_ICONS,
-                "undo": watchlist.undo_for(store, undo, kind) if undo else None,
+                "undo": watchlist.undo_for(store, settings.slug, undo, kind) if undo else None,
                 "existing": watchlist.existing_notice(
                     store, settings.slug, existing, already_watched=already == "1"
                 ),
@@ -732,9 +734,16 @@ def create_app() -> FastAPI:
         """
         return "/" if target == "/" else "/watchlist"
 
+    def _media(answer: str) -> tuple[Medium, ...]:
+        """Die Antwort auf „Was hast du davon?" (ADR 46)."""
+        if answer not in MEDIA_ANSWERS:
+            raise HTTPException(status_code=400, detail="unbekanntes Medium")
+        return MEDIA_ANSWERS[answer]
+
     @app.post("/watchlist/{book_id}/finish")
     def watchlist_finish(
-        book_id: int, kind: str = Form(...), back: str = Form("/watchlist")
+        book_id: int, kind: str = Form(...), back: str = Form("/watchlist"),
+        media: str = Form(""),
     ) -> RedirectResponse:
         """Gekauft, oder nicht mehr interessant — und damit von der Liste.
 
@@ -748,6 +757,7 @@ def create_app() -> FastAPI:
             book_id,
             kind,
             now=datetime.now(),
+            media=_media(media),
         )
         # Der Weg zurueck steht danach ueber der Liste: die zwei Zeichen stehen
         # jetzt offen in der Zeile statt hinter einem Menue, und eine Handlung
@@ -1080,16 +1090,19 @@ def create_app() -> FastAPI:
 
     @app.post("/book/{book_id}/relation")
     def book_relation(
-        book_id: int, kind: str = Form(...), active: str = Form("")
+        book_id: int, kind: str = Form(...), active: str = Form(""), media: str = Form("")
     ) -> RedirectResponse:
         """Eine Beziehung setzen oder stilllegen.
+
+        ``media`` gehört zu *Hab ich*; ``none`` heißt dort „hab ich nicht mehr".
 
         Stilllegen statt loeschen: dass ein Buch einmal beobachtet wurde, ist
         selbst eine Auskunft (ADR 18).
         """
         store, settings = _store_for(paths.db_path()), load_settings()
-        book.set_relation(store, settings, book_id, kind, active=active == "1",
-                          now=datetime.now())
+        gone = media == "none"
+        book.set_relation(store, settings, book_id, kind, active=active == "1" and not gone,
+                          now=datetime.now(), media=_media("" if gone else media))
         # Nachschärfen braucht den Steckbrief (#51). Wer *Mag ich* oder *Doof*
         # sagt und ein Profil hat, bekommt ihn im Hintergrund; gibt es ihn
         # schon, kostet das nichts.

@@ -302,5 +302,63 @@
   });
 </script>
 
+{# „Hab ich“ fragt nach, wo es Buch und Hörbuch gibt (ADR 46). Ein Formular mit
+   `data-ask-medium` (dem Titel) wird angehalten, die Antwort reist als `media`
+   mit. `data-owned` nennt, was schon gilt; dann lässt es sich auch
+   zurücknehmen. Ohne JavaScript zählt es als Buch. #}
+<dialog id="medium-dialog" aria-labelledby="medium-title"
+        class="confirm-dialog m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg border border-rule
+               bg-card p-5 text-ink shadow-lg">
+  <form method="dialog">
+    <h2 id="medium-title" class="font-serif text-lg text-heading">Was hast du davon?</h2>
+    <p id="medium-book" class="mt-1 text-sm text-soft"></p>
+    <div class="mt-4 grid grid-cols-3 gap-2">
+      {% for value, label, symbols in (("book", "Buch", ("ic-book",)),
+                                       ("audiobook", "Hörbuch", ("ic-audio",)),
+                                       ("both", "beides", ("ic-book", "ic-audio"))) %}
+      <button value="{{ value }}"
+              class="tap flex h-16 flex-col items-center justify-center gap-1.5 rounded border
+                     border-rule bg-button text-sm text-ink hover:border-accent
+                     aria-pressed:border-accent aria-pressed:font-semibold">
+        <span class="flex gap-1.5 text-lg">{% for symbol in symbols %}<svg class="i"><use
+          href="#{{ symbol }}"/></svg>{% endfor %}</span>{{ label }}</button>
+      {% endfor %}
+    </div>
+    <div class="mt-4 flex justify-end gap-3">
+      <button value="none" id="medium-none" hidden
+              class="tap mr-auto h-9 text-sm text-soft underline underline-offset-2
+                     hover:text-danger">hab ich nicht mehr</button>
+      <button value=""
+              class="tap inline-flex h-9 items-center rounded border border-rule bg-button px-3 text-sm
+                     text-soft hover:border-accent hover:text-accent">Abbrechen</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form.hasAttribute("data-ask-medium")) return;
+    event.preventDefault();
+    var dialog = document.getElementById("medium-dialog");
+    var owned = form.getAttribute("data-owned");
+    document.getElementById("medium-book").textContent = form.getAttribute("data-ask-medium");
+    document.getElementById("medium-none").hidden = !owned;
+    dialog.querySelectorAll(".grid button").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.value === owned));
+    });
+    dialog.returnValue = "";
+    dialog.addEventListener("close", function () {
+      if (!dialog.returnValue) return;
+      var media = document.createElement("input");
+      media.type = "hidden";
+      media.name = "media";
+      media.value = dialog.returnValue;
+      form.append(media);
+      form.submit();
+    }, { once: true });
+    dialog.showModal();
+  });
+</script>
+
 </body>
 </html>

@@ -9,6 +9,7 @@ lagen vorher über vier Dateien verstreut, die einander nicht kannten —
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -42,7 +43,14 @@ from ..judging.ratings import (
 )
 from ..models import Availability, MatchReason, Medium
 from ..reasons import is_library_list, medium_label, short_why, why_shown
-from ..relations import RELATION_KINDS, RelationKind, labelled_actions
+from ..relations import (
+    RELATION_KINDS,
+    RelationKind,
+    labelled_actions,
+    media_answer,
+    media_label,
+    media_of,
+)
 from ..sources import build_sources, registry
 from ..store import Store
 from .comparison import Comparison, compare
@@ -456,6 +464,8 @@ class Page:
     latest: tuple[Sighting, ...] = ()
     #: Die Hörbücher dazu, freie zuerst (ADR 46).
     audiobooks: tuple[AudiobookOffer, ...] = ()
+    #: In welchen Medien sie es hat — leer, wenn gar nicht (ADR 46).
+    owned_media: tuple[Medium, ...] = ()
     #: Der Steckbrief, sobald es einen gibt (#45).
     portrait: PortraitView | None = None
     #: Ein „unbekannt“, das ohne Text entstand, und inzwischen liegt einer bei: der
@@ -546,6 +556,19 @@ class Page:
             if judgement.origin == BY_READER:
                 return judgement.stars
         return None
+
+    @property
+    def asks_medium(self) -> bool:
+        """Ob „Hab ich" nachfragt: nur, wo es ein Hörbuch gibt oder sie eins hat."""
+        return bool(self.audiobooks) or Medium.AUDIOBOOK in self.owned_media
+
+    @property
+    def owned_answer(self) -> str:
+        return media_answer(self.owned_media) if self.owned_media else ""
+
+    @property
+    def owned_label(self) -> str:
+        return media_label(self.owned_media)
 
     @property
     def active_kinds(self) -> set[str]:
@@ -793,6 +816,9 @@ def build(store: Store, settings: Settings, book_id: int) -> Page | None:
         latest=_latest_per_source(history),
         audiobooks=audiobook_offers(
             store.audiobooks_by_book(settings.slug, [book_id]).get(book_id, ()), settings),
+        owned_media=media_of(known[str(RelationKind.OWNED)])
+        if str(RelationKind.OWNED) in known and known[str(RelationKind.OWNED)].active
+        else (),
         restrict=_details(known[str(RelationKind.WATCHING)]).get("restrict")
         if str(RelationKind.WATCHING) in known
         else None,
@@ -881,11 +907,15 @@ def portray(
 
 
 def set_relation(
-    store: Store, settings: Settings, book_id: int, kind: str, *, active: bool, now: datetime
+    store: Store, settings: Settings, book_id: int, kind: str, *, active: bool, now: datetime,
+    media: Sequence[Medium] = (Medium.BOOK,),
 ) -> None:
     """Eine Beziehung setzen oder stilllegen — nie löschen (ADR 18)."""
     if kind not in RELATION_KINDS:
         raise ValueError(f"unbekannte Beziehung {kind!r}")
+    if kind == str(RelationKind.OWNED) and active:
+        store.put_owned(settings.slug, book_id, media, now=now)
+        return
     store.put_relation(settings.slug, book_id, kind, active=active, now=now)
     if kind == str(RelationKind.WATCHING) and active:
         from .watchlist import watch_again

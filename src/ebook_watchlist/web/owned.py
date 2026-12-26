@@ -18,7 +18,8 @@ from datetime import datetime
 from ..config import Settings
 from ..judging.judge import load_judge
 from ..judging.ratings import BY_READER, book_subject
-from ..relations import RelationKind
+from ..models import Medium
+from ..relations import RelationKind, media_label, media_of
 from ..store import Store
 from . import sorting
 
@@ -37,18 +38,30 @@ class OwnedBook:
     #: Die gerechnete Übereinstimmung, wenn es einen Steckbrief gibt.
     percent: int | None = None
     fit_stars: int | None = None
+    #: In welchen Medien sie es hat (ADR 46).
+    media: tuple[Medium, ...] = (Medium.BOOK,)
+
+    @property
+    def has_audiobook(self) -> bool:
+        return Medium.AUDIOBOOK in self.media
+
+    @property
+    def has_book(self) -> bool:
+        return Medium.BOOK in self.media
 
     @property
     def search(self) -> str:
         """Wonach die Suche in der Seite filtert — klein geschrieben wie dort
         (``toLowerCase``); ``casefold`` machte aus „ß" ein „ss", und „Straße"
         fände sich nicht mehr."""
-        return " ".join(p for p in (self.title, self.author, self.series) if p).lower()
+        named = media_label(self.media) if self.has_audiobook else None
+        return " ".join(p for p in (self.title, self.author, self.series, named) if p).lower()
 
 
 def build(store: Store, settings: Settings, sort: str | None = None) -> list[OwnedBook]:
     relations = store.relations(settings.slug, kind=str(RelationKind.OWNED))
     since = {r.book_id: r.created_at for r in relations}
+    media = {r.book_id: media_of(r) for r in relations}
     books = store.books_by_id(list(since))
     ratings = store.ratings_for(book_subject(i) for i in books)
     judge = load_judge(store, settings.slug)
@@ -78,6 +91,7 @@ def build(store: Store, settings: Settings, sort: str | None = None) -> list[Own
                 round(own.stars) if own is not None else None,
                 verdict.percent if verdict is not None else None,
                 verdict.stars if verdict is not None else None,
+                media[book_id],
             )
         )
     return sorting.apply(sorting.OWNED, rows, sort)
