@@ -218,8 +218,9 @@
         {%- if asks %} data-ask-medium="{{ page.title }}"{% if on %} data-owned="{{ page.owned_answer }}"{% endif %}{% endif %}>
     <input type="hidden" name="kind" value="{{ kind }}">
     <input type="hidden" name="active" value="{{ '0' if on and not asks else '1' }}">
-    {{ state_button(kind, label ~ (" · " ~ page.owned_label if asks and on else ""), icon=icons[kind], active=on,
-                    extra="w-full sm:w-auto") }}
+    {% set media_signs %}{% for m in page.owned_media %}<svg class="i"><use href="#{{ 'ic-audio' if m == 'audiobook' else 'ic-book' }}"/></svg>{% endfor %}{% endset %}
+    {{ state_button(kind, label, icon=icons[kind], active=on, extra="w-full sm:w-auto",
+                    detail=page.owned_label if asks and on else none, detail_short=media_signs) }}
   </form>
   {% endfor %}
 </div>

@@ -124,6 +124,16 @@ def test_a_piece_of_an_original_title_only_asks() -> None:
     assert whole.confidence is Confidence.AUTO_ACCEPT
 
 
+def test_the_whole_title_typed_in_is_an_answer() -> None:
+    """Mit Untertitel eingegeben, genau so in der DNB: das ist kein Stück."""
+    card = Candidate(title="Das Haus Atreides", author="Brian Herbert",
+                     identifier="9783641000011", payload="haus")
+    for typed in ("Dune: House Atreides", "Dune - House Atreides"):
+        resolution, _ = assign(Query(title=typed, author="Brian Herbert"), [card],
+                               {"9783641000011": "Dune: House Atreides"})
+        assert resolution.confidence is Confidence.AUTO_ACCEPT
+
+
 def test_the_same_book_twice_is_still_one_book() -> None:
     """Dieselbe ISBN auf zwei Karten — zwei Formate derselben Ausgabe — ist
     kein Zweifel, sondern ein Buch."""

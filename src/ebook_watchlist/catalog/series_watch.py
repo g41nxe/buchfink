@@ -361,9 +361,12 @@ def followed(store: Store, profile_slug: str) -> list[Followed]:
     out = []
     for series_id in ids:
         row = store.series_row(series_id)
-        isbns = [isbn for isbn, *_ in store.series_volumes(series_id)]
+        # Nur, was in dieser Reihe gilt: was sie von Hand umgehängt hat, führt
+        # die alte Reihe noch, mit der Bandnummer der neuen.
+        isbns = [isbn for isbn, *_ in store.series_volumes(series_id)
+                 if volume_of[isbn][0] == series_id]
         count = count_volumes(
-            {isbn: volume_of.get(isbn, (series_id, None))[1] for isbn in isbns},
+            {isbn: volume_of[isbn][1] for isbn in isbns},
             {isbn for isbn in isbns if book_of.get(isbn) in owned_books},
         )
         out.append(Followed(series_id, row.name if row is not None else "Reihe",

@@ -237,7 +237,8 @@ def check_details(key: str, details: dict) -> dict:
         raise ConfigurationError(f"'removed' bei {key!r} ist ja oder nein")
     media = details.get("media")
     if media is not None and not (
-        isinstance(media, list) and media and set(media) <= {str(m) for m in Medium}
+        isinstance(media, list) and media
+        and all(isinstance(m, str) and m in set(Medium) for m in media)
     ):
         raise ConfigurationError(
             f"'media' bei {key!r} muss eine Liste aus {', '.join(Medium)} sein, nicht {media!r}"

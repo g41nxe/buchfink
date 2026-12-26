@@ -30,7 +30,7 @@ from ..judging.ratings import subject_of
 from ..junk import is_junk, is_short_story
 from ..language import is_foreign, language_finder, language_name, language_of_isbn
 from ..matching.bundles import looks_like_bundle, volume_titles
-from ..models import Availability, MatchReason, Observation
+from ..models import Availability, MatchReason, Medium, Observation
 from ..preferences import book_codes, excluded_by
 from ..reasons import (
     genre_category_name,
@@ -617,7 +617,12 @@ def decide(
             series=observation.series,
             now=now,
         )
-        store.put_relation(settings.slug, book.id, kind, now=now)
+        if kind == str(RelationKind.OWNED):
+            # Hier fragt niemand nach dem Medium, also ist es das Buch — nicht
+            # eine frühere, zurückgenommene Antwort (ADR 46).
+            store.put_owned(settings.slug, book.id, (Medium.BOOK,), now=now)
+        else:
+            store.put_relation(settings.slug, book.id, kind, now=now)
         store.put_book_source(
             book.id,
             observation.source,

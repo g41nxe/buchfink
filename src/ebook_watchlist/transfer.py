@@ -127,6 +127,12 @@ def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> S
     """
     if not isinstance(data, dict):
         raise ImportError_("Ein Export ist eine Zuordnung mit settings, watchlist, …")
+    # Vor dem ersten Speichern gelesen: ein Fehler hier ändert nichts.
+    owned = [
+        OwnedBook(title=str(row["title"]), author=row.get("author"), media=_media(row))
+        for row in data.get("owned") or [] if isinstance(row, dict) and row.get("title")
+    ]
+    watchlist = _watchlist(data.get("watchlist"))
     values = {key: value for key, value in (data.get("settings") or {}).items() if key in EDITABLE}
     before = store.saved_settings(settings.slug)
     store.save_settings(settings.slug, values, now=now)
@@ -144,8 +150,4 @@ def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> S
         extended_authors=list(authors.get("extended") or []),
         genre_categories=list(data.get("genre_categories") or []),
     )
-    owned = [
-        OwnedBook(title=str(row["title"]), author=row.get("author"), media=_media(row))
-        for row in data.get("owned") or [] if isinstance(row, dict) and row.get("title")
-    ]
-    return sow(store, settings, seed, _watchlist(data.get("watchlist")), owned=owned, now=now)
+    return sow(store, settings, seed, watchlist, owned=owned, now=now)

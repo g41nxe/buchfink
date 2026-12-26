@@ -550,6 +550,11 @@ OriginalTitleLookup = Callable[[Sequence[str]], Mapping[str, Any]]
 _TITLE_PARTS = re.compile(r"\s+[–—-]\s+|:\s+")
 
 
+def _uncut(title: str) -> str:
+    """Der Titel in Vergleichsform, mit allem, was hinter dem Trenner steht."""
+    return normalize_title(" ".join(_TITLE_PARTS.split(title)))
+
+
 @dataclass(frozen=True, slots=True)
 class _Name:
     """Ein Name, den die DNB einem Buch gibt, oder ein Teil davon."""
@@ -568,7 +573,7 @@ class _Name:
         """Womit verglichen wird. Der ganze Name ohne seine Trennzeichen:
         ``normalize_title`` schnitte sonst alles dahinter als Untertitel ab,
         und „Dune: Chapterhouse" wäre „Dune"."""
-        return normalize_title(" ".join(_TITLE_PARTS.split(self.text)))
+        return _uncut(self.text)
 
 
 def _names(value: Any, title: str) -> tuple[_Name, ...]:
@@ -639,6 +644,7 @@ def by_original_title(
     wanted_title = normalize_title(query.title)
     if not wanted_title:
         return resolution
+    typed = _uncut(query.title)
 
     worth_asking = [
         scored
@@ -660,7 +666,8 @@ def by_original_title(
             if volumes_conflict(query.title, name.text):
                 continue
             found_title = name.compared
-            similarity = 100 if found_title == wanted_title else title_similarity(
+            # Mit Untertitel eingegeben gilt auch der ganze eingegebene Titel.
+            similarity = 100 if found_title in (wanted_title, typed) else title_similarity(
                 wanted_title, found_title
             )
             # Bei Gleichstand der, der das Buch allein benennt.

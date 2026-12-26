@@ -17,7 +17,7 @@ from ebook_watchlist.config import load_settings
 from ebook_watchlist.models import Availability, MatchReason, Medium, Observation, Recording
 from ebook_watchlist.relations import ConfigurationError, RelationKind, check_details, media_of
 from ebook_watchlist.store import Store
-from ebook_watchlist.web import create_app
+from ebook_watchlist.web import create_app, triage
 
 NOW = datetime(2026, 12, 26, 10, 0)
 BOTH = (Medium.BOOK, Medium.AUDIOBOOK)
@@ -117,6 +117,24 @@ def test_an_old_answer_does_not_return(client: TestClient, db: Store) -> None:
     assert owned(db, book_id) == (Medium.BOOK,)
 
 
+def test_the_pile_does_not_bring_an_old_answer_back(db: Store) -> None:
+    """Im Stapel fragt niemand nach dem Medium: *Hab ich* heißt dort Buch."""
+    settings = load_settings()
+    find = Observation(source="beam", source_item_id="b1", title="Koma", author="Jo Nesbø",
+                       match_reason=MatchReason.GENRE_CATEGORY, isbn="9783843706278",
+                       price_cents=499, observed_at=NOW)
+    book = db.find_or_create_book(isbn=find.isbn, title="Koma", author="Jo Nesbø", now=NOW)
+    db.put_owned(settings.slug, book.id, (Medium.AUDIOBOOK,), now=NOW)
+    db.deactivate_relation(settings.slug, book.id, "owned", now=NOW)
+    run_id = db.start_run(settings.slug, "cli", NOW)
+    db.append(run_id, settings.slug, [find], NOW)
+    db.finish_run(run_id, status="ok", delta_count=1, finished_at=NOW)
+
+    assert triage.decide(db, settings, ["beam:b1"], "owned", now=NOW) == 1
+
+    assert owned(db, book.id) == (Medium.BOOK,)
+
+
 def test_either_medium_finishes_the_entry(client: TestClient, db: Store) -> None:
     book_id = watched(db, audiobook=True)
 
@@ -159,7 +177,7 @@ def test_the_book_page_names_what_she_has(client: TestClient, db: Store) -> None
     body = client.get(f"/book/{book_id}").text
 
     assert owned(db, book_id) == (Medium.AUDIOBOOK,)
-    assert "Hab ich · Hörbuch" in body
+    assert '· Hörbuch</span>' in body
     # Von hier aus lässt es sich ändern und zurücknehmen.
     assert 'data-owned="audiobook"' in body
 
@@ -203,3 +221,17 @@ def test_the_export_keeps_the_medium(db: Store) -> None:
     found = {b.title: b.id for b in other.books()}
     assert owned(other, found["Koma"]) == (Medium.AUDIOBOOK,)
     assert owned(other, found["Leopard"]) == (Medium.BOOK,)
+
+
+@pytest.mark.parametrize("media", [["vinyl"], [["audiobook"]], [], "audiobook"])
+def test_a_broken_medium_changes_nothing(db: Store, media: object) -> None:
+    """Geprüft wird, bevor etwas gespeichert ist — auch die Einstellungen."""
+    settings = load_settings()
+    before = db.saved_settings(settings.slug)
+
+    with pytest.raises(transfer.ImportError_):
+        transfer.import_(db, settings, {
+            "settings": {"home_offers": 7}, "owned": [{"title": "Koma", "media": media}],
+        }, now=NOW)
+
+    assert db.saved_settings(settings.slug) == before

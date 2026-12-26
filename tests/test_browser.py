@@ -255,6 +255,35 @@ def test_owning_asks_for_the_medium(server: str, page) -> None:
     assert page.locator(f"#entry-{book.id}").count() == 0
 
 
+def test_the_answer_survives_a_row_that_reloads(server: str, page) -> None:
+    """Eine Zeile in Prüfung lädt sich alle zwei Sekunden neu. War der Dialog
+    da offen, hing sein Formular nicht mehr im Dokument und schickte nichts."""
+    from ebook_watchlist.config import load_settings
+    from ebook_watchlist.models import Medium
+
+    store, slug = Store(paths.db_path()), load_settings().slug
+    book = store.find_or_create_book(isbn=None, title="Der Tausch", author="Wer", now=NOW)
+    store.put_relation(slug, book.id, "watching", now=NOW)
+    store.append(store.start_run(slug, "test", NOW), slug, [Observation(
+        source="onleihe", source_item_id="t1", title=book.title, author="Wer", book_id=book.id,
+        match_reason=MatchReason.WATCHLIST, url="https://lib.invalid/t1",
+        medium=Medium.AUDIOBOOK)], NOW)
+    store.put_audiobooks(book.id, "onleihe", ["https://lib.invalid/t1"], NOW)
+
+    page.goto(server + "/watchlist")
+    page.locator(f"#entry-{book.id}").get_by_role("button", name="Hab ich").click()
+    page.evaluate(f"""() => {{ const row = document.getElementById("entry-{book.id}");
+                              row.outerHTML = row.outerHTML; }}""")
+    page.locator("#medium-dialog").get_by_role("button", name="beides").click()
+    page.get_by_text("als Buch und Hörbuch vorhanden vermerkt").wait_for()
+
+    # Auch das längste Ergebnis passt in seinen Knopf.
+    page.goto(server + f"/book/{book.id}")
+    button = page.locator("form[data-ask-medium] button")
+    size = button.evaluate("b => [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]")
+    assert max(size) <= 0, size
+
+
 # --- hell und dunkel -------------------------------------------------------------
 
 

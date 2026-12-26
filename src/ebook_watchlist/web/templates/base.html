@@ -354,6 +354,9 @@
       media.name = "media";
       media.value = dialog.returnValue;
       form.append(media);
+      // Eine Zeile in Prüfung lädt sich neu und nimmt ihr Formular mit; ein
+      // Formular ausserhalb des Dokuments schickt nichts ab.
+      if (!form.isConnected) document.body.append(form);
       form.submit();
     }, { once: true });
     dialog.showModal();

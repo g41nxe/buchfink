@@ -15,7 +15,7 @@
    wörtlich dasteht.
 #}
 {% macro state_button(kind, label, icon=none, active=false, value=none, off_when=none,
-                      extra="") %}
+                      extra="", detail=none, detail_short=none) %}
 {# Engeres Polster und kleinere Schrift auf dem Telefon: mit `px-3` und
    `text-sm` messen die drei Knoepfe des Stapels zusammen 346 px und brauchen
    bei 327 px Platz zwei Reihen. Mit `px-2` und `text-xs` sind es 276.
@@ -40,6 +40,10 @@
                {% elif kind in ('dismissed', 'disliked') %}border-rule bg-button text-soft hover:border-danger hover:text-danger
                {% elif kind in ('owned', 'liked') %}border-rule bg-button text-ink hover:border-price hover:text-price
                {% else %}border-rule bg-button text-ink hover:border-accent hover:text-accent{% endif %}">
-  {% if icon %}<svg class="i"><use href="#{{ icon }}"/></svg>{% endif %}{{ label }}
+  {# `detail`: was genau gilt. Auf dem Telefon als Zeichen (`detail_short`)
+     statt des Häkchens — die Worte passen dort nicht in die Spalte. #}
+  {% if icon %}<svg class="i{{ ' max-sm:hidden' if detail }}"><use href="#{{ icon }}"/></svg>{% endif %}{{ label }}
+  {%- if detail %}<span class="max-sm:sr-only">· {{ detail }}</span><span
+    class="flex gap-1 sm:hidden" aria-hidden="true">{{ detail_short }}</span>{% endif %}
 </button>
 {% endmacro %}
