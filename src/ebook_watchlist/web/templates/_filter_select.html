@@ -3,10 +3,10 @@
    Hörbücher wäre „Buch" keine Auswahl. #}
 {% macro filter_select(name, title, choices, chosen) %}
 {% if choices %}
-<label class="flex w-full items-center gap-2 sm:w-auto">
+<label class="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
   <span class="shrink-0 text-xs text-soft">{{ title }}</span>
   <select name="{{ name }}" onchange="this.form.submit()"
-          class="h-10 w-full rounded border border-field-border bg-card px-2 text-sm text-ink
+          class="h-10 w-full min-w-0 rounded border border-field-border bg-card px-2 text-sm text-ink
                  outline-none focus:border-accent sm:h-8 sm:w-auto">
     <option value="">alle</option>
     {% for value, label, count in choices %}
