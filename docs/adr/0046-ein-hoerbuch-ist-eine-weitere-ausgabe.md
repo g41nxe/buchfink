@@ -110,6 +110,11 @@ Quelle als Buch führt; was es in beiden gibt, steht unter beiden. Der Filter
 ändert nur die Ansicht, nicht, was gesucht oder gemeldet wird. Ein Titel, den
 keine Quelle führt, steht nur unter „alle“.
 
+Bei den Vorschlägen steht daneben das Feld „Wo“: Bibliothek oder Shop. Es löste
+den Filter „Bibliothekslisten“ ab, der nur zeigte, was aus einer fertigen Liste
+der Bibliothek kam, 12 von 64 Büchern, die man dort ausleihen kann. „Typ“, „Wo“
+und Anlass lassen sich verbinden.
+
 ### Quellen
 
 Zunächst Onleihe und OverDrive, also nur zum Ausleihen. Ob beam Hörbücher führt,

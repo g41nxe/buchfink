@@ -8,7 +8,7 @@
 {% from "_state_button.html" import state_button %}
 {% from "_pill.html" import pill %}
 {% from "_sort_select.html" import sort_select %}
-{% from "_medium_select.html" import medium_select %}
+{% from "_filter_select.html" import filter_select %}
 
 {% block content %}
 <h1 class="mb-1 font-serif text-2xl font-semibold tracking-tight">Vorschläge</h1>
@@ -30,8 +30,9 @@
 
 {% if pile.is_empty %}
 <p class="enter rounded-lg border border-rule bg-card px-4 py-6 text-center text-sm text-soft">
-  {% if medium %}
-  Kein {{ "Hörbuch" if medium == "audiobook" else "Buch" }} offen —
+  {% if medium or place %}
+  Kein {{ "Hörbuch" if medium == "audiobook" else "Buch" }}
+  {%- if place %} {{ "in der Bibliothek" if place == "library" else "im Shop" }}{% endif %} offen —
   <a href="{{ links["everything"] }}" class="text-accent underline">alle zeigen</a>.
   {% elif reason %}
   Zu diesem Anlass ist nichts offen.
@@ -58,6 +59,7 @@
 {% set sort_fields %}
 {% if reason %}<input type="hidden" name="reason" value="{{ reason }}">{% endif %}
 {% if medium %}<input type="hidden" name="medium" value="{{ medium }}">{% endif %}
+{% if place %}<input type="hidden" name="place" value="{{ place }}">{% endif %}
 {% endset %}
 <div class="mb-4 flex flex-wrap items-center gap-2 border-b border-rule pb-3">
   {{ pill("alle", url=links["all"], active=not reason) }}
@@ -65,15 +67,15 @@
           active=reason == "profile_author") }}
   {{ pill("Themen", url=links["genre_category"],
           active=reason == "genre_category", tone="amber") }}
-  {{ pill("Bibliothekslisten", url=links["library_list"],
-          active=reason == "library_list") }}
 
   {{ sort_select(orders, sort, "/suggestions", sort_fields) }}
-  {% if pile.medium_choices %}
-  <form method="get" action="/suggestions" class="flex w-full items-center gap-2 sm:w-auto">
+  {% if pile.medium_choices or pile.place_choices %}
+  <form method="get" action="/suggestions"
+        class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
     {% if reason %}<input type="hidden" name="reason" value="{{ reason }}">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
-    {{ medium_select(pile.medium_choices, medium) }}
+    {{ filter_select("place", "Wo", pile.place_choices, place) }}
+    {{ filter_select("medium", "Typ", pile.medium_choices, medium) }}
     <noscript><button type="submit" class="tap h-10 rounded border border-rule bg-button px-3
                       text-sm text-soft sm:h-8">Los</button></noscript>
   </form>
@@ -124,6 +126,7 @@
 <input type="hidden" name="reason" value="{{ reason }}">
 <input type="hidden" name="sort" value="{{ chosen }}">
 <input type="hidden" name="medium" value="{{ medium }}">
+<input type="hidden" name="place" value="{{ place }}">
 
 <ul class="divide-y divide-hair">
   {% include "_suggestion_more.html" %}

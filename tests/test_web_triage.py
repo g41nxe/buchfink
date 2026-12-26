@@ -1147,10 +1147,86 @@ def test_a_library_list_is_not_shown_as_a_genre(client: TestClient, db: Store) -
     assert not by_title["Ein Thriller"].from_list
 
     themes = view.pending(db, load_settings(), reason="genre_category")
-    lists = view.pending(db, load_settings(), reason="library_list")
     assert [s.title for s in themes.items] == ["Ein Thriller"]
-    assert [s.title for s in lists.items] == ["Der Hausmann"]
-    assert 'href="/suggestions?reason=library_list"' in client.get("/suggestions").text
+
+
+@pytest.fixture
+def both_places(db: Store) -> None:
+    """Je ein Fund im Shop, in der Bibliothek (aus Thema und Liste) und in beiden."""
+    from dataclasses import replace
+
+    from ebook_watchlist.models import Availability
+
+    shop = found(db, item_id="s", title="Nur Shop")
+    both = found(db, item_id="b", title="Beides", isbn="9783104038230", price=299)
+    lent = replace(shop, source="overdrive", price_cents=None,
+                   availability=Availability.AVAILABLE)
+    today = datetime.now()
+    db.append(db.start_run("test", "cli", today), "test", [
+        replace(lent, source_item_id="t", title="9mm Cut", category="FIC031000"),
+        replace(lent, source_item_id="l", title="Der Hausmann", category="Lucky Day"),
+        replace(lent, source_item_id="b", title=both.title, isbn=both.isbn),
+    ], today)
+
+
+def titles_in(body: str) -> set[str]:
+    return {t for t in ("Nur Shop", "Beides", "9mm Cut", "Der Hausmann") if f'title="{t}"' in body}
+
+
+def test_the_pile_filters_by_place(client: TestClient, both_places: None) -> None:
+    """„Bibliothekslisten" zeigte 12 von 64 Büchern der Bibliothek (26.12.2026)."""
+    library = {"Beides", "9mm Cut", "Der Hausmann"}
+    assert titles_in(client.get("/suggestions").text) == library | {"Nur Shop"}
+    assert titles_in(client.get("/suggestions?place=library").text) == library
+    assert titles_in(client.get("/suggestions?place=shop").text) == {"Beides", "Nur Shop"}
+    # Ein unbekannter Ort filtert nichts; das alte Lesezeichen führt zur Bibliothek.
+    assert len(titles_in(client.get("/suggestions?place=mars").text)) == 4
+    assert titles_in(client.get("/suggestions?reason=library_list").text) == library
+
+
+def test_place_reason_and_order_keep_each_other(client: TestClient, both_places: None) -> None:
+    body = " ".join(client.get("/suggestions?place=library&reason=genre_category&sort=price")
+                    .text.split())
+
+    assert '<option value="library" selected>Bibliothek (2)</option>' in body
+    assert '<option value="shop">Shop (2)</option>' in body
+    assert "Bibliothekslisten" not in body
+    assert "reason=profile_author&amp;sort=price&amp;place=library" in body
+    assert '<input type="hidden" name="place" value="library">' in body
+
+
+def test_a_decision_and_loading_more_keep_the_place(
+    client: TestClient, both_places: None
+) -> None:
+    more = client.post("/suggestions/more", data={"place": "shop"}).text
+    assert titles_in(more) == {"Beides", "Nur Shop"}
+
+    answer = client.post("/suggestions/decide", follow_redirects=False, data={
+        "kind": "dismissed", "keys": "beam:s", "place": "shop"})
+    assert answer.headers["location"] == "/suggestions?place=shop"
+
+
+def test_one_place_alone_is_no_choice(client: TestClient, db: Store) -> None:
+    found(db, title="Nur Shop")
+
+    assert '<select name="place"' not in client.get("/suggestions").text
+
+
+def test_an_empty_place_offers_the_way_back(client: TestClient, db: Store) -> None:
+    found(db, title="Nur Shop")
+
+    body = client.get("/suggestions?place=library").text
+
+    assert "in der Bibliothek" in body and "alle zeigen" in body
+
+
+def test_a_chosen_place_stays_visible_when_nothing_else_is_left(
+    client: TestClient, db: Store
+) -> None:
+    """Sonst filterte die Seite, ohne es zu zeigen."""
+    found(db, title="Nur Shop")
+
+    assert '<option value="shop" selected>' in client.get("/suggestions?place=shop").text
 
 
 def test_the_find_page_does_not_show_a_library_list_as_a_genre(

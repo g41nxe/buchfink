@@ -4,7 +4,7 @@
 {% from "_cover.html" import cover %}
 {% from "_undo_bar.html" import undo_bar %}
 {% from "_sort_select.html" import sort_select %}
-{% from "_medium_select.html" import medium_select %}
+{% from "_filter_select.html" import filter_select %}
 
 {% block content %}
 {% if undo %}
@@ -156,7 +156,7 @@
         class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
     {% if only_unsure %}<input type="hidden" name="only" value="unsure">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
-    {{ medium_select(medium_choices, medium) }}
+    {{ filter_select("medium", "Typ", medium_choices, medium) }}
     {% if series_choices %}
     <label class="flex w-full items-center gap-2 sm:w-auto">
       <span class="shrink-0 text-xs text-soft">Reihe</span>

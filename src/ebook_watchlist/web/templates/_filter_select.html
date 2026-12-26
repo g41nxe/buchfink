@@ -1,0 +1,18 @@
+{# Ein Auswahlfeld zum Filtern: „Typ" über Watchlist und Vorschlägen (ADR 46),
+   „Wo" über den Vorschlägen. Ohne Wahlmöglichkeiten steht es nicht da: ohne
+   Hörbücher wäre „Buch" keine Auswahl. #}
+{% macro filter_select(name, title, choices, chosen) %}
+{% if choices %}
+<label class="flex w-full items-center gap-2 sm:w-auto">
+  <span class="shrink-0 text-xs text-soft">{{ title }}</span>
+  <select name="{{ name }}" onchange="this.form.submit()"
+          class="h-10 w-full rounded border border-field-border bg-card px-2 text-sm text-ink
+                 outline-none focus:border-accent sm:h-8 sm:w-auto">
+    <option value="">alle</option>
+    {% for value, label, count in choices %}
+    <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }} ({{ count }})</option>
+    {% endfor %}
+  </select>
+</label>
+{% endif %}
+{% endmacro %}

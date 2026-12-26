@@ -750,6 +750,10 @@ def create_app() -> FastAPI:
         unbekannte Reihenfolge."""
         return Medium(value) if value in set(Medium) else None
 
+    def _wanted_place(value: str) -> str | None:
+        """Der Filter nach Ort: Bibliothek oder Shop."""
+        return value if value in dict(triage.PLACES) else None
+
     def _media(answer: str) -> tuple[Medium, ...]:
         """Die Antwort auf „Was hast du davon?" (ADR 46)."""
         if answer not in MEDIA_ANSWERS:
@@ -1319,11 +1323,15 @@ def create_app() -> FastAPI:
         old_reason: str = Query("", alias="anlass"),
         old_sort: str = Query("", alias="sortiert"),
         medium: str = "",
+        place: str = "",
     ) -> HTMLResponse:
         # `anlass` ist der alte Name des Filters (#57), `sortiert` der der
         # Sortierung (#70); eine Adresse als Lesezeichen führt weiter zum
         # selben Stapel.
         reason = reason or old_reason
+        # Der Filter „Bibliothekslisten" ging in „Wo: Bibliothek" auf.
+        if reason == "library_list":
+            reason, place = "", "library"
         sort = sort or old_sort
         try:
             settings = load_settings()
@@ -1335,7 +1343,7 @@ def create_app() -> FastAPI:
                 status_code=500,
             )
         order, chosen = sorting.chosen(sorting.SUGGESTIONS, sort)
-        wanted = _wanted_medium(medium)
+        wanted, where = _wanted_medium(medium), _wanted_place(place)
         pile = triage.pending(
             _store_for(paths.db_path()),
             settings,
@@ -1343,6 +1351,7 @@ def create_app() -> FastAPI:
             sort=order.slug,
             limit=settings.suggestions_shown,
             medium=wanted,
+            place=where,
         )
         return TEMPLATES.TemplateResponse(
             request,
@@ -1353,6 +1362,7 @@ def create_app() -> FastAPI:
                 **_pile_rows(pile, portrait_jobs),
                 "reason": reason,
                 "medium": wanted or "",
+                "place": where or "",
                 "orders": sorting.SUGGESTIONS,
                 "sort": order.slug,
                 # Das Formular schickt es mit, damit die Entscheidung in
@@ -1361,11 +1371,12 @@ def create_app() -> FastAPI:
                 # Ein Filter wirft die Sortierung nicht weg und umgekehrt.
                 "links": {
                     "everything": _link("/suggestions", sort=chosen),
-                    "all": _link("/suggestions", sort=chosen, medium=wanted or ""),
+                    "all": _link("/suggestions", sort=chosen, medium=wanted or "",
+                                 place=where or ""),
                     **{
                         origin: _link("/suggestions", reason=origin, sort=chosen,
-                                      medium=wanted or "")
-                        for origin in ("profile_author", "genre_category", triage.LIBRARY_LIST)
+                                      medium=wanted or "", place=where or "")
+                        for origin in ("profile_author", "genre_category")
                     },
                 },
             },
@@ -1378,6 +1389,7 @@ def create_app() -> FastAPI:
         reason: str = Form(""),
         sort: str = Form(""),
         medium: str = Form(""),
+        place: str = Form(""),
     ) -> HTMLResponse:
         """Die nächsten zehn Vorschläge, angehängt unter die sichtbaren (#115).
 
@@ -1394,6 +1406,7 @@ def create_app() -> FastAPI:
             sort=order.slug,
             skip=frozenset(shown),
             medium=_wanted_medium(medium),
+            place=_wanted_place(place),
         )
         return TEMPLATES.TemplateResponse(
             request,
@@ -1411,6 +1424,7 @@ def create_app() -> FastAPI:
         old_sort: str = Form("", alias="sortiert"),
         medium: str = Form(""),
         media: str = Form(""),
+        place: str = Form(""),
     ) -> RedirectResponse:
         """Eine Entscheidung auf die Auswahl anwenden.
 
@@ -1453,7 +1467,7 @@ def create_app() -> FastAPI:
         return RedirectResponse(
             _link(
                 "/suggestions", reason=reason, sort=sorting.OLD_SLUGS.get(sort, sort),
-                medium=_wanted_medium(medium) or "",
+                medium=_wanted_medium(medium) or "", place=_wanted_place(place) or "",
             ),
             status_code=303,
         )

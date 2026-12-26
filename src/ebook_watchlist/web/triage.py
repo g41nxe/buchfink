@@ -130,6 +130,9 @@ class Suggestion:
     medium: Medium = Medium.BOOK
     #: Die Hörbücher des Werks, freie zuerst (ADR 46).
     audiobooks: tuple[AudiobookOffer, ...] = ()
+    #: Wo es das Werk gibt: ``library``, ``shop`` oder beides — auch wenn die
+    #: Zeile nur eine der Ausgaben zeigt.
+    places: frozenset[str] = frozenset()
 
     def exists_as(self, medium: Medium) -> bool:
         return bool(self.audiobooks) if medium is Medium.AUDIOBOOK else self.medium is medium
@@ -205,6 +208,8 @@ class Pile:
     hidden_disliked: int = 0
     #: Wonach sich nach Typ filtern lässt; leer ohne Hörbücher (ADR 46).
     medium_choices: tuple[tuple[str, str, int], ...] = ()
+    #: Dasselbe nach Ort; leer, solange alles vom selben kommt.
+    place_choices: tuple[tuple[str, str, int], ...] = ()
 
     @property
     def is_empty(self) -> bool:
@@ -339,7 +344,8 @@ def _suggestion(
         reason=observation.match_reason,
         deal=is_strong_deal(observation.price_cents, settings),
         source_label=registry.label(settings, observation.source),
-        source_category=registry.category(settings, observation.source),
+        source_category=(place := registry.category(settings, observation.source)),
+        places=frozenset({place}),
         why=why_shown(observation, kinds),
         why_short=short_why(observation),
         stars=verdict.stars if verdict else None,
@@ -378,14 +384,17 @@ def _fresh(observation: Observation, library_sources: set[str], now: datetime) -
     return observation
 
 
-#: Der Filter für Funde aus einer Liste der Bibliothek. Kein Match Reason:
-#: gespeichert werden sie wie ein Thema (`reasons.is_library_list`).
-LIBRARY_LIST = "library_list"
+#: Der Filter „Wo": Bibliothek oder Shop. Er löste „Bibliothekslisten" ab, das
+#: nur zeigte, was aus einer fertigen Liste kam — 12 von 64 (26.12.2026).
+PLACES: tuple[tuple[str, str], ...] = (("library", "Bibliothek"), ("shop", "Shop"))
 
 
-def _origin(observation: Observation, kinds: Mapping[str, str] | None = None) -> str:
-    """Wonach der Stapel filtert: der Anlass, eine Bibliotheksliste eigens."""
-    return LIBRARY_LIST if is_library_list(observation, kinds) else str(observation.match_reason)
+def _has_reason(
+    observation: Observation, reason: str, kinds: Mapping[str, str] | None = None
+) -> bool:
+    """Ob der Fund diesen Anlass hat. Eine Liste der Bibliothek ist wie ein
+    Thema gespeichert, aber keins (`reasons.is_library_list`)."""
+    return str(observation.match_reason) == reason and not is_library_list(observation, kinds)
 
 
 def _one_per_work(
@@ -419,7 +428,8 @@ def _one_per_work(
         audiobooks = tuple(sorted(
             dict.fromkeys(a for item in (winner, *others) for a in item.audiobooks),
             key=lambda offer: not offer.free))
-        rows.append(replace(winner, also=also, audiobooks=audiobooks))
+        places = frozenset().union(*(item.places for item in (winner, *others)))
+        rows.append(replace(winner, also=also, audiobooks=audiobooks, places=places))
     return rows
 
 
@@ -442,6 +452,7 @@ def pending(
     sort: str | None = None,
     skip: frozenset[str] = frozenset(),
     medium: Medium | None = None,
+    place: str | None = None,
 ) -> Pile:
     """Die Funde, zu denen noch nichts gesagt wurde.
 
@@ -555,7 +566,7 @@ def pending(
         if verdict is not None and verdict.withholds(judge.threshold):
             hidden["weak"].add(subject_of(observation))
             continue
-        if reason and _origin(observation, kinds) != reason:
+        if reason and not _has_reason(observation, reason, kinds):
             continue
         items.append(
             _suggestion(observation, settings, verdict, advantage, covers,
@@ -563,9 +574,19 @@ def pending(
         )
 
     items = _one_per_work(store, settings, items, language_of)
-    choices = tuple(medium_choices(items))
-    if medium is not None:
-        items = [item for item in items if item.exists_as(medium)]
+    # Jedes Feld zählt, was nach der Wahl im anderen übrig bleibt; ob es etwas
+    # zu wählen gibt, entscheidet der ganze Stapel — sonst verschwände das
+    # Feld, sobald das andere gewählt ist.
+    here = [item for item in items if place is None or place in item.places]
+    of_type = [item for item in items if medium is None or item.exists_as(medium)]
+    by_medium = tuple(
+        (value, name, sum(item.exists_as(Medium(value)) for item in here))
+        for value, name, _ in medium_choices(items)
+    )
+    by_place = tuple(
+        (value, name, sum(value in item.places for item in of_type)) for value, name in PLACES
+    ) if place or len(frozenset().union(*(item.places for item in items))) > 1 else ()
+    items = [item for item in here if medium is None or item.exists_as(medium)]
     named = store.series_of(item.isbn for item in items if item.isbn)
     maybe = series_watch.maybe_volumes(store, settings.slug)
     items = [
@@ -609,7 +630,8 @@ def pending(
         threshold=judge.threshold if judge else 3,
         # Nur, wenn es wirklich kein Profil gibt: ein unlesbares Vokabular ist
         # etwas anderes, und "erst die Erstaufnahme machen" wäre dann falsch.
-        medium_choices=choices,
+        medium_choices=by_medium,
+        place_choices=by_place,
         no_profile=judge is None and store.reading_profile(settings.slug) is None,
     )
 
