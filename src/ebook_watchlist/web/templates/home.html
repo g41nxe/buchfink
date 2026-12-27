@@ -117,7 +117,8 @@
 {# Weder Watchlist noch Stapel (ADR 46): sie hat das Buch, und im anderen
    Medium ist es gerade frei. Nur da, wenn es etwas gibt. #}
 <section class="mb-10">
-  {% call section(view.others_heading, "ic-check", margin="mb-2") %}
+  {% call section(view.others_heading,
+                  "ic-audio" if "Hörbuch" in view.others_heading else "ic-book", margin="mb-2") %}
     {% if view.others_total > view.others | length %}
     <a href="/owned/other"
        class="tap ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded

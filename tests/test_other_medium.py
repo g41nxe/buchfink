@@ -118,6 +118,18 @@ def test_the_start_page_shows_three_and_the_way_to_all(client: TestClient, db: S
     assert everything.count("data-other-medium") == 4
 
 
+@pytest.mark.parametrize(("has", "heading", "icon"), [
+    (BOOK, "Auch als Hörbuch", "ic-audio"), (AUDIO, "Auch als Buch", "ic-book")])
+def test_the_section_wears_the_sign_of_its_medium(
+    client: TestClient, db: Store, has: Medium, heading: str, icon: str
+) -> None:
+    owned(db, "Koma", has)
+
+    body = " ".join(client.get("/").text.split())
+
+    assert f'<use href="#{icon}"/></svg> {heading}' in body
+
+
 def test_without_an_offer_there_is_no_section(client: TestClient, db: Store) -> None:
     owned(db, free=False)
 
