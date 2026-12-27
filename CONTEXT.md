@@ -363,8 +363,9 @@ source quietly switching editions under the same id stays detectable.
 
 Why an item is in the Snapshot: `watchlist` (hard title/author match),
 `profile_author` (the item's author is on the Profile's reference-author list),
-or `genre_category` (the item is a new arrival in one of the Profile's
-Genre Categories — a low-confidence suggestion).
+`genre_category` (the item is a new arrival in one of the Profile's
+Genre Categories — a low-confidence suggestion), or `owned` (the other Medium of
+a book she has — looked up for the Other Medium Offer, never reported).
 
 ### Genre Category
 *deutsch: Thema*

@@ -615,6 +615,12 @@ class LibrarySource(ResolvingSource):
                 break
             entry = context.owned[book_id]
             context._books[entry.key] = book_id
+            # Gezählt werden die Anfragen, nicht die Antworten: eine Seite, die
+            # scheitert, hat die Bibliothek genauso gekostet.
+            requests = self._requests_for(entry, book_id, context)
+            if not requests:
+                continue
+            spent += requests
             try:
                 if entry.medium is Medium.AUDIOBOOK:
                     seen_now = self._audiobooks(
@@ -629,9 +635,20 @@ class LibrarySource(ResolvingSource):
                 print(f"{self.name}: {entry.title}: {type(exc).__name__} — übersprungen",
                       file=sys.stderr)
                 continue
-            spent += len(seen_now)
             found += [dataclasses.replace(o, match_reason=MatchReason.OWNED) for o in seen_now]
         return found
+
+    def _requests_for(
+        self, entry: WatchlistEntry, book_id: int, context: RunContext
+    ) -> int:
+        """Wie viele Anfragen dieses Buch jetzt mindestens kostet; ``0``: keine."""
+        if entry.medium is Medium.BOOK:
+            url, still_valid = context.remembered_link(self.name, entry)
+            return 0 if url is None and still_valid else 1
+        known = context.store.audiobook_links(book_id, self.name)
+        due = known is None or context.now - known.searched_at >= AUDIOBOOK_REFRESH_AFTER
+        may_search = context.audiobook_searches.get(self.name, 0) < AUDIOBOOK_SEARCHES
+        return (len(known.urls) if known else 0) + (due and may_search)
 
     def _audiobooks(
         self, entry: WatchlistEntry, context: RunContext,

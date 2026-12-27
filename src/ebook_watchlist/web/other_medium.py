@@ -80,8 +80,9 @@ def offers(store: Store, settings: Settings, *, now: datetime) -> list[Offer]:
         other = other_medium_of(relation)
         if other is not None and other[1] is None:
             wanted[relation.book_id] = other[0]
-    for relation in store.relations(slug, kind=str(RelationKind.DISLIKED)):
-        wanted.pop(relation.book_id, None)
+    for turned_down in (RelationKind.DISLIKED, RelationKind.DISMISSED):
+        for relation in store.relations(slug, kind=str(turned_down)):
+            wanted.pop(relation.book_id, None)
 
     def free(seen: Sequence[Observation]) -> list[Observation]:
         return [

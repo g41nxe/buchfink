@@ -98,8 +98,11 @@ def test_liked_comes_first_and_disliked_not_at_all(db: Store) -> None:
     owned(db, "Aaa")
     owned(db, "Zzz", liked=True)
     db.put_relation(slug(), owned(db, "Doof"), str(RelationKind.DISLIKED), now=NOW)
+    db.put_relation(slug(), owned(db, "Raus"), str(RelationKind.DISMISSED), now=NOW)
 
     assert titles(db) == ["Zzz", "Aaa"]
+    asked = {e.title for e in configuration.load(db, load_settings()).owned.values()}
+    assert asked == {"Zzz", "Aaa"}
 
 
 def test_the_start_page_shows_three_and_the_way_to_all(client: TestClient, db: Store) -> None:
@@ -292,6 +295,21 @@ def test_only_so_many_are_asked_and_the_longest_unseen_first(
 
     assert first.checked == ["Eins", "Zwei"]
     assert second.checked[0] == "Drei"
+
+
+def test_failing_requests_count_too(db: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Baut die Bibliothek um, darf nicht jeder Lauf alle Bücher durchfragen."""
+    monkeypatch.setattr(base, "OWNED_CHECKS", 2)
+
+    class Broken(Library):
+        def find_audiobooks(self, entry):
+            self.searched.append(entry.title)
+            raise ValueError("umgebaut")
+
+    library = Broken()
+
+    assert run(db, library, "Eins", "Zwei", "Drei", "Vier") == []
+    assert len(library.searched) == 2
 
 
 def test_the_narrow_run_leaves_them_alone(db: Store) -> None:

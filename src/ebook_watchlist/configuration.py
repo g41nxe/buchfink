@@ -99,8 +99,11 @@ def load(store: Store, settings: Settings) -> Configured:
     owned = {}
     on_the_list = {
         r.book_id for r in store.relations(settings.slug, kind=str(RelationKind.WATCHING))}
-    disliked = {
-        r.book_id for r in store.relations(settings.slug, kind=str(RelationKind.DISLIKED))}
+    turned_down = {
+        r.book_id
+        for kind in (RelationKind.DISLIKED, RelationKind.DISMISSED)
+        for r in store.relations(settings.slug, kind=str(kind))
+    }
     relations = store.relations(settings.slug, kind=str(RelationKind.OWNED))
     books = store.books_by_id([r.book_id for r in relations])
     for relation in relations:
@@ -113,7 +116,7 @@ def load(store: Store, settings: Settings) -> Configured:
             title=book.title, author=book.author, isbn=book.isbn, medium=medium)
         if said == OTHER_WATCHED:
             watchlist.append(entry)
-        elif said != OTHER_DISMISSED and book.id not in disliked:
+        elif said != OTHER_DISMISSED and book.id not in turned_down:
             owned[book.id] = entry
 
     if not interests and not watchlist:

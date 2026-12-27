@@ -154,6 +154,11 @@ Ausgabe desselben Werks (ADR 46).
 - **„Hab ich“ gilt je Medium.** Ist ein Hörbuch bekannt, fragt der Knopf nach.
   „Mag ich“, „Doof“ und die Sterne gelten der Geschichte, gleich in welchem
   Medium.
+- **„Auch als Hörbuch“** auf der Startseite nennt Bücher, die du schon hast und
+  die im anderen Medium gerade ausleihbar sind, höchstens drei; alle stehen
+  unter `/owned/other`. „Beobachten“, „Hab ich“ und „Kein Interesse“ gelten dort
+  nur diesem Medium. Nachgesehen wird bei jedem vollen Lauf reihum, höchstens
+  30 Anfragen je Bibliothek; in den Tagesbericht kommt es nicht.
 - **Zum Filtern** gibt es auf Watchlist und Vorschlägen das Auswahlfeld „Typ“, bei den
   Vorschlägen daneben „Wo“ (Bibliothek oder Shop).
 
@@ -243,6 +248,7 @@ trifft (ADR 29).
 | `/suggestions` | Der Stapel: je Zeile entscheiden oder mehrere ankreuzen, filterbar nach Anlass, Ort (Bibliothek oder Shop) und Typ. Zuerst 20 Zeilen, „Weitere 10 anzeigen“ hängt unten an |
 | `/work/{isbn}` | Alles über ein Werk: je Medium, wo es zu haben ist, was du dazu sagst, Urteil, Ausgaben, Verlauf. Dieselbe Seite für ein Buch und für einen Fund |
 | `/owned` | Meine Bücher: alles, was du als „Hab ich“ führst |
+| `/owned/other` | „Auch als Hörbuch“: deine Bücher, die im anderen Medium gerade ausleihbar sind |
 | `/profile` | Was Buchfink über deinen Geschmack zu wissen glaubt, dazu Autor:innen und Themen |
 | `/intake` | Die Erstaufnahme: Bücher nennen, antippen, was sie verbindet |
 | `/overview` | Zustand der Quellen, die letzten Läufe, die Tagesberichte, die Einstellungen |

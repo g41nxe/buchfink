@@ -85,6 +85,18 @@ Watchlist noch zum Stapel.
   *Mag ich* bleiben unberührt.
 - Ohne Entscheidung bleibt ein Eintrag, solange er ausleihbar ist.
 
+*Nachtrag vom 27.12.2026, beim Bauen von Schritt 5.*
+
+- Was sie zum anderen Medium sagt, steht als `other` an der Beziehung *Hab ich*,
+  nicht als eigene Beziehung: das Buch selbst bleibt davon unberührt. Ändert
+  sich, in welchem Medium sie es hat, verfällt die Antwort.
+- Auch *Ausschließen* nimmt ein Buch heraus, nicht nur *Doof*.
+- „Ausleihbar“ gilt drei Tage. Geprüft wird reihum, das am längsten nicht
+  Gesehene zuerst, höchstens 30 Anfragen je Bibliothek und Lauf. Eine
+  Drosselung beendet nur diesen Teil.
+- Es ist keine Nachricht: der Tagesbericht meldet es erst, wenn sie das andere
+  Medium beobachtet.
+
 ### Zeichen: erst was, dann wo
 
 Haus und Tasche sagen, wo es etwas gibt; der Kopfhörer sagt, was es ist. In
