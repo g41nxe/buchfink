@@ -33,7 +33,7 @@ from ..config import ConfigError, load_settings
 from ..genres import genre_label
 from ..judging.facets import GENERAL
 from ..models import LinkOutcome, Medium
-from ..relations import MEDIA_ANSWERS, RelationKind
+from ..relations import MEDIA_ANSWERS, OTHER_WATCHED, RelationKind, other_medium_of
 from ..sources import registry
 from ..store import RunRow, Store
 from . import (
@@ -895,15 +895,16 @@ def create_app() -> FastAPI:
         """
         store = _store_for(paths.db_path())
         settings = load_settings()
-        kind = str(RelationKind.WATCHING)
-        existing = next(
-            (
-                relation
-                for relation in store.relations_of(settings.slug, book_id)
-                if relation.kind == kind
-            ),
-            None,
+        relations = store.relations_of(settings.slug, book_id)
+        # An die Beziehung, aus der die Zeile stammt: beobachtet sie nur das
+        # andere Medium eines Buchs, das sie hat, ist es `owned` (ADR 46).
+        kind = next(
+            (r.kind for r in relations
+             if r.kind == str(RelationKind.OWNED) and r.active
+             and (other := other_medium_of(r)) and other[1] == OTHER_WATCHED),
+            str(RelationKind.WATCHING),
         )
+        existing = next((r for r in relations if r.kind == kind), None)
         details = json.loads(existing.details or "{}") if existing else {}
         details["known_missing"] = title
         store.set_relation_details(settings.slug, book_id, kind, details, now=datetime.now())

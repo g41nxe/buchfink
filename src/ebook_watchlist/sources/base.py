@@ -263,6 +263,10 @@ class RunContext:
         )
 
     def needs_attention(self, source: str, entry: WatchlistEntry, resolution: Resolution) -> None:
+        # Nach dem anderen Medium eines Buchs, das sie hat, wird still gesucht:
+        # es steht auf keiner Liste, auf der sie antworten könnte (ADR 46).
+        if self.book_for(entry) in self.owned:
+            return
         best = resolution.best
         self.attention.append(
             Attention(
@@ -617,6 +621,7 @@ class LibrarySource(ResolvingSource):
             context._books[entry.key] = book_id
             # Gezählt werden die Anfragen, nicht die Antworten: eine Seite, die
             # scheitert, hat die Bibliothek genauso gekostet.
+            known_before = self._recordings_of(book_id, context)
             requests = self._requests_for(entry, book_id, context)
             if not requests:
                 continue
@@ -636,7 +641,14 @@ class LibrarySource(ResolvingSource):
                       file=sys.stderr)
                 continue
             found += [dataclasses.replace(o, match_reason=MatchReason.OWNED) for o in seen_now]
+            # Eine Suche hat ihre Treffer gleich mit abgerufen; vorher war nur
+            # sie selbst gezählt.
+            spent += max(self._recordings_of(book_id, context) - known_before, 0)
         return found
+
+    def _recordings_of(self, book_id: int, context: RunContext) -> int:
+        links = context.store.audiobook_links(book_id, self.name)
+        return len(links.urls) if links else 0
 
     def _requests_for(
         self, entry: WatchlistEntry, book_id: int, context: RunContext

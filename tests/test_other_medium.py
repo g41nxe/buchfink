@@ -17,6 +17,7 @@ from ebook_watchlist import configuration, paths, transfer
 from ebook_watchlist.config import WatchlistEntry, load_settings
 from ebook_watchlist.diff import compute_deltas
 from ebook_watchlist.http import RateLimited
+from ebook_watchlist.matching import Candidate, Query, match
 from ebook_watchlist.models import Availability, MatchReason, Medium, Observation, Recording
 from ebook_watchlist.relations import ConfigurationError, RelationKind, check_details, media_of
 from ebook_watchlist.sources import base
@@ -194,6 +195,23 @@ def test_the_watchlist_row_finishes_only_its_medium(client: TestClient, db: Stor
     assert media_of(relation(db, book_id)) == (BOOK,)
 
 
+def test_not_there_is_kept_for_the_medium_she_watches(client: TestClient, db: Store) -> None:
+    """„stimmt so“ landete an einem Beobachten, das es nicht gab."""
+    book_id = owned(db, "Koma", AUDIO)
+    db.put_book_source(book_id, "onleihe", outcome="not_found", url=None,
+                       resolved_at=NOW, reason="")
+    answer(client, book_id, "watching")
+
+    def entry() -> watchlist.Entry:
+        return next(e for e in watchlist.entries(db, load_settings()) if e.book_id == book_id)
+
+    assert entry().missing and not entry().missing_known
+    client.post(f"/watchlist/{book_id}/missing", data={"title": "Koma"})
+
+    assert entry().missing_known and entry().medium is BOOK
+    assert {r.kind for r in db.relations_of(slug(), book_id)} == {"owned"}
+
+
 def test_the_book_page_names_the_answer_and_takes_it_back(client: TestClient, db: Store) -> None:
     book_id = owned(db)
     answer(client, book_id, "dismissed")
@@ -286,7 +304,8 @@ def test_owned_books_are_looked_up_quietly(db: Store) -> None:
 def test_only_so_many_are_asked_and_the_longest_unseen_first(
     db: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(base, "OWNED_CHECKS", 2)
+    # Je Buch eine Suche und ein Abruf.
+    monkeypatch.setattr(base, "OWNED_CHECKS", 4)
     names = ("Eins", "Zwei", "Drei")
     first = Library()
     db.append(db.start_run(slug(), "cli", NOW), slug(), run(db, first, *names), NOW)
@@ -310,6 +329,45 @@ def test_failing_requests_count_too(db: Store, monkeypatch: pytest.MonkeyPatch) 
 
     assert run(db, library, "Eins", "Zwei", "Drei", "Vier") == []
     assert len(library.searched) == 2
+
+
+def test_audiobooks_just_found_count_as_well(
+    db: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eine Suche, die zwei Fassungen findet, kostet drei Anfragen, nicht eine."""
+    monkeypatch.setattr(base, "OWNED_CHECKS", 3)
+
+    class Generous(Library):
+        def find_audiobooks(self, entry):
+            self.searched.append(entry.title)
+            return [f"https://lib.invalid/audio/{entry.title}/{n}" for n in (1, 2)]
+
+    library = Generous()
+    run(db, library, "Eins", "Zwei", "Drei")
+
+    assert library.searched == ["Eins"] and len(library.checked) == 2
+
+
+def test_an_unsure_match_asks_nobody(db: Store) -> None:
+    """Der Tagesbericht fragte sonst nach einem Buch, das auf keiner Liste steht."""
+
+    class Unsure(Library):
+        def resolve(self, entry):
+            return match(Query(title=entry.title, author="Jo Nesbø"), [
+                Candidate(title=entry.title, author=None, payload="https://lib.invalid/1"),
+                Candidate(title=entry.title, author=None, payload="https://lib.invalid/2")])
+
+    entry = WatchlistEntry(title="Koma", author="Jo Nesbø", medium=BOOK)
+    book = db.find_or_create_book(isbn=None, title="Koma", author="Jo Nesbø", now=NOW)
+    quiet = RunContext(profile_slug=slug(), store=db, now=NOW, owned={book.id: entry})
+    assert Unsure().watch_owned(quiet) == [] and quiet.attention == []
+
+    # Gegenprobe: von der Watchlist gefragt, ist derselbe Treffer eine Frage.
+    db.put_book_source(book.id, "onleihe", outcome="not_found", url=None,
+                       resolved_at=NOW - timedelta(days=30), reason="")
+    asked = RunContext(profile_slug=slug(), store=db, now=NOW)
+    Unsure().watch([entry], asked)
+    assert [a.entry_title for a in asked.attention] == ["Koma"]
 
 
 def test_the_narrow_run_leaves_them_alone(db: Store) -> None:
