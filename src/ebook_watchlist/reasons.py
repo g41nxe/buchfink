@@ -129,6 +129,8 @@ def why_shown(observation: Observation, kinds: Mapping[str, str] | None = None) 
     """
     if observation.match_reason is MatchReason.WATCHLIST:
         return "steht auf deiner Watchlist"
+    if observation.match_reason is MatchReason.OWNED:
+        return "hast du schon in einem anderen Medium"
 
     if observation.match_reason is MatchReason.PROFILE_AUTHOR:
         author = (observation.author or "").strip()
@@ -164,6 +166,8 @@ def short_why(observation: Observation) -> str:
     """
     if observation.match_reason is MatchReason.WATCHLIST:
         return "Watchlist"
+    if observation.match_reason is MatchReason.OWNED:
+        return "Hab ich"
     if observation.match_reason is MatchReason.PROFILE_AUTHOR:
         return "Autor:in"
     return genre_category_name(observation.category) or GENRE_CATEGORY_WORD

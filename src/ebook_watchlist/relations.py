@@ -144,6 +144,24 @@ def media_of(relation: Any) -> tuple[Medium, ...]:
     return tuple(m for m in Medium if m in (named or (Medium.BOOK,)))
 
 
+#: Was sie zum *anderen* Medium eines Buchs gesagt hat, das sie hat (ADR 46):
+#: auf die Watchlist gesetzt oder kein Interesse. Steht als ``other`` an der
+#: Beziehung ``owned``, denn das Buch selbst bleibt davon unberührt.
+OTHER_WATCHED = "watching"
+OTHER_DISMISSED = "dismissed"
+OTHER_ANSWERS: frozenset[str] = frozenset({OTHER_WATCHED, OTHER_DISMISSED})
+
+
+def other_medium_of(relation: Any) -> tuple[Medium, str | None] | None:
+    """Das Medium, das ihr zu diesem Besitz fehlt, und was sie dazu gesagt hat —
+    ``None``, wenn sie beide hat."""
+    missing = [m for m in Medium if m not in media_of(relation)]
+    if not missing:
+        return None
+    said = json.loads(relation.details or "{}").get("other")
+    return missing[0], said if said in OTHER_ANSWERS else None
+
+
 def media_label(media: Iterable[Medium]) -> str:
     """„Buch", „Hörbuch" oder „Buch und Hörbuch"."""
     return " und ".join(MEDIUM_LABELS[m] for m in media)
@@ -225,16 +243,21 @@ def check_details(key: str, details: dict) -> dict:
     """
     unknown = set(details) - {
         "tier", "sources", "note", "restrict", "known_missing", "reasons", "removed",
-        "series", "series_ended", "name", "media",
+        "series", "series_ended", "name", "media", "other",
     }
     if unknown:
         raise ConfigurationError(
             f"unbekannte Angaben zu {key!r}: {', '.join(sorted(unknown))} "
-            "(bekannt: known_missing, media, name, note, reasons, removed, restrict, series, "
-            "series_ended, sources, tier)"
+            "(bekannt: known_missing, media, name, note, other, reasons, removed, "
+            "restrict, series, series_ended, sources, tier)"
         )
     if "removed" in details and not isinstance(details["removed"], bool):
         raise ConfigurationError(f"'removed' bei {key!r} ist ja oder nein")
+    if details.get("other") is not None and details["other"] not in OTHER_ANSWERS:
+        raise ConfigurationError(
+            f"'other' bei {key!r} ist {' oder '.join(sorted(OTHER_ANSWERS))}, "
+            f"nicht {details['other']!r}"
+        )
     media = details.get("media")
     if media is not None and not (
         isinstance(media, list) and media

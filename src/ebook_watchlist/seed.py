@@ -184,6 +184,8 @@ def sow(store: Store, settings: Settings, seed: Seed, watchlist: list[WatchlistE
         details = {"note": entry.note} if entry.note else {}
         if entry.media:
             details |= {"media": list(entry.media)}
+        if entry.other:
+            details |= {"other": entry.other}
         if _put_missing_relation(
             store, settings.slug, book.id, str(RelationKind.OWNED), now=at, **details
         ):

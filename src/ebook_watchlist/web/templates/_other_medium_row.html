@@ -1,0 +1,46 @@
+{# Ein Angebot im anderen Medium (ADR 46): Startseite und `/owned/other`.
+
+   Dieselbe Zeile wie überall. Die drei Zeichen gelten nur dem Medium, das hier
+   angeboten wird; das Buch, das sie schon hat, bleibt unberührt. #}
+{% from "_book_row.html" import row %}
+{% from "_icon_button.html" import icon_button %}
+{% from "_medium_sign.html" import medium_sign %}
+{% from "_source_icons.html" import audiobook_signs %}
+{% from "_verdict_stars.html" import verdict_stars %}
+<li data-other-medium>
+  {% set under_author %}
+  {% if offer.audiobooks %}
+  {{ audiobook_signs(offer.audiobooks) }}
+  {% else %}
+  <span class="inline-flex items-center gap-2">{{ medium_sign() }}
+  <a href="{{ offer.url }}" target="_blank" rel="noopener"
+     class="inline-flex items-center gap-0.5 text-accent hover:opacity-70"
+     title="{{ offer.library }}: ausleihbar"><svg class="i"><use href="#ic-lib"/></svg>
+    <span class="ml-0.5 text-xs">ausleihbar</span></a></span>
+  {% endif %}
+  {% endset %}
+  {% set figures %}{{ verdict_stars(offer.stars, offer.percent) }}{% endset %}
+  {% set actions %}
+  <span class="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1">
+    {% for kind, label in other_actions %}
+    <form method="post" action="/owned/{{ offer.book_id }}/other" class="contents">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      {{ icon_button(label, icons[kind],
+                     tone={"dismissed": "danger", "owned": "amber"}.get(kind, "accent"),
+                     attrs='type="submit"') }}
+    </form>
+    {% endfor %}
+  </span>
+  {% endset %}
+  {{ row(
+       offer.title,
+       title_url="/book/" ~ offer.book_id,
+       author=offer.author,
+       cover_file=offer.cover_file,
+       under_author=under_author,
+       figures=figures,
+       pitch=offer.pitch,
+       price_body=" ",
+       actions=actions) }}
+</li>

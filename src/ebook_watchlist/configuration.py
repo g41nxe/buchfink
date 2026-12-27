@@ -17,10 +17,16 @@ annehmen, sie sei abgelöst.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from .config import Settings, WatchlistEntry
-from .relations import InterestKey, RelationKind
+from .relations import (
+    OTHER_DISMISSED,
+    OTHER_WATCHED,
+    InterestKey,
+    RelationKind,
+    other_medium_of,
+)
 from .store import InterestRow, Store
 
 
@@ -37,6 +43,8 @@ class Configured:
     #: Interesse-Zeilen nach Wert, damit die Aussaat sie wiederfindet.
     author_interests: dict[str, InterestRow]
     genre_category_interests: dict[str, InterestRow]
+    #: Buch-Id -> das andere Medium eines Buchs, das sie hat (ADR 46).
+    owned: dict[int, WatchlistEntry] = field(default_factory=dict)
 
     def interest_for(self, key: str, value: str) -> InterestRow | None:
         if key == InterestKey.AUTHOR:
@@ -88,6 +96,26 @@ def load(store: Store, settings: Settings) -> Configured:
             )
         )
 
+    owned = {}
+    on_the_list = {
+        r.book_id for r in store.relations(settings.slug, kind=str(RelationKind.WATCHING))}
+    disliked = {
+        r.book_id for r in store.relations(settings.slug, kind=str(RelationKind.DISLIKED))}
+    relations = store.relations(settings.slug, kind=str(RelationKind.OWNED))
+    books = store.books_by_id([r.book_id for r in relations])
+    for relation in relations:
+        book, other = books.get(relation.book_id), other_medium_of(relation)
+        # Steht das Buch selbst auf der Liste, werden dort beide Medien geprüft.
+        if book is None or other is None or book.id in on_the_list:
+            continue
+        medium, said = other
+        entry = WatchlistEntry(
+            title=book.title, author=book.author, isbn=book.isbn, medium=medium)
+        if said == OTHER_WATCHED:
+            watchlist.append(entry)
+        elif said != OTHER_DISMISSED and book.id not in disliked:
+            owned[book.id] = entry
+
     if not interests and not watchlist:
         raise NotSeeded(
             "die Datenbank kennt weder Interessen noch beobachtete Bücher — "
@@ -109,4 +137,5 @@ def load(store: Store, settings: Settings) -> Configured:
         watchlist=watchlist,
         author_interests=authors,
         genre_category_interests=category_interests,
+        owned=owned,
     )

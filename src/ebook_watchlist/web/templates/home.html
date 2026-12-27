@@ -77,6 +77,8 @@
 {{ undo_bar(undo_entry.title, undo_entry.done, "/watchlist/undo", fields) }}
 {% endif %}
 
+{% with back="/" %}{% include "_other_undo.html" %}{% endwith %}
+
 {# Untereinander, nicht nebeneinander: die geteilte Buchzeile (Issue #9)
    fordert 352 Pixel Mindestbreite — Cover 64, Titelspalte 160, Preisspalte 96
    und zwei Abstaende —, zwei Spalten geben je 344. Gestapelt bekommt sie die
@@ -110,6 +112,27 @@
   <p class="py-3 text-sm text-soft italic">Gerade kein Schnäppchen und nichts ausleihbar.</p>
   {% endif %}
 </section>
+
+{% if view.others %}
+{# Weder Watchlist noch Stapel (ADR 46): sie hat das Buch, und im anderen
+   Medium ist es gerade frei. Nur da, wenn es etwas gibt. #}
+<section class="mb-10">
+  {% call section(view.others_heading, "ic-check", margin="mb-2") %}
+    {% if view.others_total > view.others | length %}
+    <a href="/owned/other"
+       class="tap ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded
+              border border-rule bg-button px-2 text-xs font-medium text-ink
+              hover:border-accent hover:text-accent">
+      Alle zeigen <span class="text-soft">({{ view.others_total }})</span></a>
+    {% endif %}
+  {% endcall %}
+  <ul class="divide-y divide-hair">
+  {% for offer in view.others %}
+  {% with back="/" %}{% include "_other_medium_row.html" %}{% endwith %}
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section>
   {% call section(view.suggestions|length ~ " von " ~ view.suggestions_total

@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from . import paths
+from .models import Medium
 
 
 class ConfigError(Exception):
@@ -173,6 +174,9 @@ class WatchlistEntry:
     check_shop: bool = True
     active: bool = True
     notes: str | None = None
+    #: Nur dieses Medium prüfen — ``None`` heißt beide. Gesetzt, wo sie das
+    #: andere schon hat (ADR 46).
+    medium: Medium | None = None
     resolved_links: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -196,6 +200,8 @@ class OwnedBook:
     note: str | None = None
     #: ``["audiobook"]`` oder beide — leer heißt Buch (ADR 46). Nur im Export.
     media: tuple[str, ...] = ()
+    #: Was sie zum anderen Medium gesagt hat. Nur im Export.
+    other: str | None = None
 
 
 def _load_yaml(path: Path, what: str) -> Any:

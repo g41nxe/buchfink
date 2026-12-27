@@ -7,6 +7,7 @@
 {% from "_filter_select.html" import filter_select %}
 
 {% block content %}
+{% with back="/watchlist" %}{% include "_other_undo.html" %}{% endwith %}
 {% if undo %}
 {% set fields %}
 <input type="hidden" name="book_id" value="{{ undo.book_id }}">

@@ -45,6 +45,7 @@ from . import (
     family_art,
     home,
     intake,
+    other_medium,
     owned,
     profile_page,
     settings_form,
@@ -371,6 +372,9 @@ def create_app() -> FastAPI:
         discovery_kind: str = "",
         undo: int | None = None,
         kind: str = "",
+        undo_other: int | None = None,
+        medium: str = "",
+        was: str = "",
         old_undo_discovery: str = Query("", alias="rueckgaengig"),
         old_discovery_kind: str = Query("", alias="art"),
     ) -> HTMLResponse:
@@ -401,6 +405,9 @@ def create_app() -> FastAPI:
                 "undo_entry": (
                     watchlist.undo_for(store, settings.slug, undo, kind) if undo else None
                 ),
+                "undo_other": other_medium.undo_for(store, undo_other, kind, medium, was)
+                if undo_other else None,
+                "other_actions": other_medium.ACTIONS,
                 "closings": watchlist.CLOSINGS,
                 # Der juengste Tagesbericht ist der Weg hinter "N Aenderungen";
                 # der Lauf-Knopf ist derselbe wie auf der Uebersicht.
@@ -518,6 +525,7 @@ def create_app() -> FastAPI:
         already: str = "",
         series: int | None = None,
         medium: str = "",
+        undo_other: other_medium.Undo | None = None,
     ) -> HTMLResponse:
         settings = load_settings()
         store = _store_for(paths.db_path())
@@ -556,6 +564,7 @@ def create_app() -> FastAPI:
                 "closings": watchlist.CLOSINGS,
                 "icons": symbols.RELATION_ICONS,
                 "undo": watchlist.undo_for(store, settings.slug, undo, kind) if undo else None,
+                "undo_other": undo_other,
                 "existing": watchlist.existing_notice(
                     store, settings.slug, existing, already_watched=already == "1"
                 ),
@@ -592,6 +601,8 @@ def create_app() -> FastAPI:
         old_sort: str = Query("", alias="sortiert"),
         series: str = "",
         medium: str = "",
+        undo_other: int | None = None,
+        was: str = "",
     ) -> HTMLResponse:
         # `nur=unklar` und `sortiert` sind die alten Namen (#70); ein
         # Lesezeichen führt weiter zur selben Liste.
@@ -603,7 +614,11 @@ def create_app() -> FastAPI:
                 existing=existing, already=already,
                 # „Alle Reihen" schickt einen leeren Wert.
                 series=int(series) if series.isdigit() else None,
-                medium=medium,
+                # `medium` ist hier das Medium der Antwort, kein Filter.
+                medium="" if undo_other else medium,
+                undo_other=other_medium.undo_for(
+                    _store_for(paths.db_path()), undo_other, kind, medium, was)
+                if undo_other else None,
             )
         except ConfigError as exc:
             return TEMPLATES.TemplateResponse(
@@ -1513,6 +1528,56 @@ def create_app() -> FastAPI:
         return RedirectResponse("/" if back == "/" else "/suggestions", status_code=303)
 
     # --- Meine Bücher (#71) --------------------------------------------------
+
+    @app.get("/owned/other", response_class=HTMLResponse)
+    def other_medium_page(
+        request: Request, undo_other: int | None = None, kind: str = "",
+        medium: str = "", was: str = "",
+    ) -> HTMLResponse:
+        """Alle Angebote im anderen Medium (ADR 46)."""
+        settings, store = load_settings(), _store_for(paths.db_path())
+        found = other_medium.offers(store, settings, now=datetime.now())
+        return TEMPLATES.TemplateResponse(
+            request,
+            "other_medium.html",
+            {
+                "settings": settings,
+                "asset_version": asset_version(),
+                "offers": found,
+                "heading": other_medium.heading(found) if found else "Im anderen Medium",
+                "other_actions": other_medium.ACTIONS,
+                "icons": symbols.RELATION_ICONS,
+                "undo_other": other_medium.undo_for(store, undo_other, kind, medium, was)
+                if undo_other else None,
+            },
+        )
+
+    @app.post("/owned/{book_id}/other")
+    def answer_other_medium(
+        book_id: int, kind: str = Form(...), back: str = Form("/"),
+        medium: str = Form(""), was: str = Form(""),
+    ) -> RedirectResponse:
+        """Was sie zum anderen Medium sagt — das Buch selbst bleibt (ADR 46)."""
+        store, slug, now = _store_for(paths.db_path()), load_settings().slug, datetime.now()
+        # Ein Formularfeld ist kein Ziel.
+        if back not in ("/", "/watchlist", "/owned/other", f"/book/{book_id}"):
+            back = "/"
+        try:
+            if kind == other_medium.UNDO:
+                other_medium.undo(store, slug, book_id, Medium(medium), was, now=now)
+                return RedirectResponse(back, status_code=303)
+            answered, before = other_medium.answer(store, slug, book_id, kind, now=now)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if back.startswith("/book/"):
+            return RedirectResponse(back, status_code=303)
+        return RedirectResponse(
+            _link(back, undo_other=str(book_id), kind=kind, medium=str(answered),
+                  was=before or ""),
+            status_code=303,
+        )
 
     @app.get("/owned", response_class=HTMLResponse)
     def owned_page(

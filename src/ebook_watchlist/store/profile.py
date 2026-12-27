@@ -656,12 +656,28 @@ class ProfileMixin(CatalogMixin):
         kind = str(RelationKind.OWNED)
         row = next((r for r in self.relations_of(profile_slug, book_id) if r.kind == kind), None)
         details = json.loads(row.details or "{}") if row is not None else {}
-        details.pop("media", None)
         named = [str(m) for m in media]
+        # Was sie zum anderen Medium gesagt hat, galt diesem Medium: ändert
+        # sich, was sie hat, ist das andere ein anderes.
+        if named != details.pop("media", [str(Medium.BOOK)]):
+            details.pop("other", None)
         # Nur das Buch ist der Normalfall und braucht keine Angabe.
         if named != [str(Medium.BOOK)]:
             details["media"] = named
         self.put_relation(profile_slug, book_id, kind, now=now)
+        self.set_relation_details(profile_slug, book_id, kind, details, now=now)
+
+    def answer_other_medium(
+        self, profile_slug: str, book_id: int, answer: str | None, *, now: datetime
+    ) -> None:
+        """Was sie zum anderen Medium eines Buchs sagt, das sie hat (ADR 46);
+        ``None`` nimmt es zurück."""
+        kind = str(RelationKind.OWNED)
+        row = next(r for r in self.relations_of(profile_slug, book_id) if r.kind == kind)
+        details = json.loads(row.details or "{}")
+        details.pop("other", None)
+        if answer is not None:
+            details["other"] = answer
         self.set_relation_details(profile_slug, book_id, kind, details, now=now)
 
     def deactivate_relation(

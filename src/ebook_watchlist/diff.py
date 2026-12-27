@@ -135,6 +135,9 @@ def compute_deltas(
     return [
         delta
         for observation in observations
+        # Das andere Medium eines Buchs, das sie hat, ist keine Nachricht: es
+        # steht auf der Startseite, solange es frei ist (ADR 46).
+        if observation.match_reason is not MatchReason.OWNED
         for delta in compare(
             observation, previous.get(observation.key), settings, advantage_of
         )

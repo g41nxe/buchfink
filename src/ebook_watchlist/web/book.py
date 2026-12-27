@@ -53,6 +53,7 @@ from ..relations import (
 )
 from ..sources import build_sources, registry
 from ..store import Store
+from . import other_medium
 from .comparison import Comparison, compare
 from .spider import Spider, book_spiders, unknown_families
 from .watchlist import AudiobookOffer, SourceState, audiobook_offers
@@ -466,6 +467,8 @@ class Page:
     audiobooks: tuple[AudiobookOffer, ...] = ()
     #: In welchen Medien sie es hat — leer, wenn gar nicht (ADR 46).
     owned_media: tuple[Medium, ...] = ()
+    #: Was sie zum anderen Medium gesagt hat: „Hörbuch: kein Interesse".
+    other_answer: str | None = None
     #: Der Steckbrief, sobald es einen gibt (#45).
     portrait: PortraitView | None = None
     #: Ein „unbekannt“, das ohne Text entstand, und inzwischen liegt einer bei: der
@@ -641,7 +644,7 @@ def _origin(seen) -> Origin | None:
     sagen (Ticket 14).
     """
     for observation in seen:
-        if observation.match_reason is MatchReason.WATCHLIST:
+        if observation.match_reason in (MatchReason.WATCHLIST, MatchReason.OWNED):
             continue
         return Origin(
             why=why_shown(observation),
@@ -819,6 +822,7 @@ def build(store: Store, settings: Settings, book_id: int) -> Page | None:
         owned_media=media_of(known[str(RelationKind.OWNED)])
         if str(RelationKind.OWNED) in known and known[str(RelationKind.OWNED)].active
         else (),
+        other_answer=other_medium.answer_label(known.get(str(RelationKind.OWNED))),
         restrict=_details(known[str(RelationKind.WATCHING)]).get("restrict")
         if str(RelationKind.WATCHING) in known
         else None,

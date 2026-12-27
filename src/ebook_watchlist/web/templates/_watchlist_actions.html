@@ -24,9 +24,11 @@
    Spalte leer und die Zeichen füllen die Zeile nicht mehr (26.09.2026). #}
 <span class="grid w-full {{ 'grid-cols-5' if extra else 'grid-cols-4' }} gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1">
   {% for kind, label in closings %}
-  <form method="post" action="/watchlist/{{ entry.book_id }}/finish"
-        class="contents"
-        {%- if kind == "owned" and entry.audiobooks %} data-ask-medium="{{ entry.title }}"{% endif %}>
+  {# Beobachtet sie nur das andere Medium, schließt der Knopf nur dieses ab. #}
+  <form method="post" class="contents"
+        action="{{ '/owned/%d/other' % entry.book_id if entry.medium
+                   else '/watchlist/%d/finish' % entry.book_id }}"
+        {%- if kind == "owned" and entry.audiobooks and not entry.medium %} data-ask-medium="{{ entry.title }}"{% endif %}>
     <input type="hidden" name="kind" value="{{ kind }}">
     <input type="hidden" name="back" value="{{ back }}">
     {% set attrs %}type="submit"{% endset %}

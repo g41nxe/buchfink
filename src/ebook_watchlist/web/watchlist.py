@@ -24,6 +24,7 @@ from ..reasons import medium_label
 from ..relations import (
     DONE_LABELS,
     MEDIUM_LABELS,
+    OTHER_WATCHED,
     REMOVED,
     REMOVED_ACTION,
     RelationKind,
@@ -31,6 +32,7 @@ from ..relations import (
     labelled_actions,
     media_label,
     media_of,
+    other_medium_of,
 )
 from ..sources import registry
 from ..store import Store
@@ -267,6 +269,15 @@ class Entry:
     #: Die Hörbücher zu diesem Buch. Sie ändern nichts an Preis und
     #: Verfügbarkeit des Buchs, sie stehen daneben (ADR 46).
     audiobooks: tuple[AudiobookOffer, ...] = ()
+    #: Nur dieses Medium wird beobachtet, das andere hat sie (ADR 46).
+    medium: Medium | None = None
+
+    @property
+    def owned_label(self) -> str | None:
+        """„das Buch hast du" — warum die Zeile nur ein Medium zeigt."""
+        if self.medium is None:
+            return None
+        return "das Buch hast du" if self.medium is Medium.AUDIOBOOK else "das Hörbuch hast du"
 
     def exists_as(self, medium: Medium) -> bool:
         """Ob es den Titel in diesem Medium gibt, soweit bekannt."""
@@ -452,7 +463,7 @@ class Entry:
         Die Weboberfläche sucht nicht selbst (ADR 3) — sie schreibt die
         Beziehung, und der nächste Lauf löst auf.
         """
-        return not self.sources
+        return not (self.audiobooks if self.medium is Medium.AUDIOBOOK else self.sources)
 
 
 def _candidates(details: dict, url: str | None, *, rejected: bool) -> tuple:
@@ -578,9 +589,19 @@ def entries(
         row for row in relations
         if row.book_id not in closed and (row.active or not _details(row).get(REMOVED))
     ]
+    # Dazu das andere Medium von Büchern, die sie hat (ADR 46): die Zeile hängt
+    # an der Beziehung ``owned`` und zeigt nur dieses Medium.
+    only: dict[int, Medium] = {}
+    for row in store.relations(profile_slug, kind=str(RelationKind.OWNED)):
+        other = other_medium_of(row)
+        if other is not None and other[1] == OTHER_WATCHED:
+            only[row.book_id] = other[0]
+            relations.append(row)
     book_ids = [relation.book_id for relation in relations]
     latest = store.latest_by_book(profile_slug, book_ids)
     audiobooks = store.audiobooks_by_book(profile_slug, book_ids)
+    for book_id, medium in only.items():
+        (latest if medium is Medium.AUDIOBOOK else audiobooks).pop(book_id, None)
     # Drei Abfragen fuer die ganze Liste statt zwei je Zeile: neunzehn
     # Eintraege kosteten so 9 der 25 ms, die diese Funktion braucht.
     books = store.books_by_id(book_ids)
@@ -626,6 +647,7 @@ def entries(
                 language=_details(link).get("language"),
             )
             for link in sources.get(book.id, ())
+            if only.get(book.id) is not Medium.AUDIOBOOK
         )
         subjects = _portrait_subjects(book, latest.get(book.id, ()))
         verdict = (judge.verdict_among(portraits, subjects, book.isbn)
@@ -637,6 +659,7 @@ def entries(
                 title=book.title,
                 author=book.author,
                 active=relation.active,
+                medium=only.get(book.id),
                 restrict=details.get("restrict"),
                 note=details.get("note"),
                 cover_file=book.cover_file,

@@ -9,7 +9,7 @@
    Steckplatz herein: die Sammelausgaben-Pille, die Symbole der Quellen, der
    Betrag waehrend eines engen Laufs und das Menue. #}
 {% from "_book_row.html" import row %}
-{% from "_source_icons.html" import source_icons %}
+{% from "_source_icons.html" import audiobook_signs, source_icons %}
 {% from "_watchlist_actions.html" import watchlist_actions %}
 {% from "_verdict_stars.html" import verdict_stars %}
   {# Solange ein enger Lauf laeuft, fragt die Zeile selbst nach — und hoert
@@ -43,8 +43,17 @@
     {# Das Hörbuch steht als zweite Gruppe daneben (ADR 46). Preis und
        „verliehen“ rechts gelten dem Buch; ist das Hörbuch frei, sagt es seine
        Gruppe selbst. #}
+    {% if entry.medium == "audiobook" %}
+    {{ audiobook_signs(entry.audiobooks) }}
+    {% if entry.unresolved %}
+    <span class="text-xs text-soft italic">noch kein Hörbuch gefunden</span>{% endif %}
+    {% else %}
     {{ source_icons(entry.source_groups, unresolved=entry.unresolved,
                     audiobooks=entry.audiobooks) }}
+    {% endif %}
+    {% if entry.owned_label %}
+    <span class="mt-0.5 block text-xs text-soft">{{ entry.owned_label }}</span>
+    {% endif %}
     {# Dasselbe Werk in einer anderen Ausgabe (ADR 36): ein Hinweis, kein
        Abschalten — zwei Sprachen zu wollen ist eine Absicht. #}
     {% if entry.owned_as %}

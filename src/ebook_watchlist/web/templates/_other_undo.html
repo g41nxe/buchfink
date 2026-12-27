@@ -1,0 +1,12 @@
+{# Der Weg zurück nach einer Antwort zum anderen Medium. `undo_other` und `back`
+   kommen von der Seite. #}
+{% from "_undo_bar.html" import undo_bar %}
+{% if undo_other %}
+{% set fields %}
+<input type="hidden" name="kind" value="undo">
+<input type="hidden" name="medium" value="{{ undo_other.medium }}">
+<input type="hidden" name="was" value="{{ undo_other.was }}">
+<input type="hidden" name="back" value="{{ back }}">
+{% endset %}
+{{ undo_bar(undo_other.title, undo_other.done, "/owned/" ~ undo_other.book_id ~ "/other", fields) }}
+{% endif %}

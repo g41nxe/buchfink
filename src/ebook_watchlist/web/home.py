@@ -15,7 +15,7 @@ from datetime import datetime
 from ..config import Settings
 from ..relations import DONE_LABELS
 from ..store import Store
-from . import triage, watchlist
+from . import other_medium, triage, watchlist
 from .triage import Suggestion
 from .watchlist import Entry
 
@@ -78,6 +78,10 @@ class HomeView:
     watchlist_total: int
     suggestions: tuple[Suggestion, ...]
     suggestions_total: int
+    #: „Auch als Hörbuch": Bücher im Besitz, im anderen Medium ausleihbar.
+    others: tuple[other_medium.Offer, ...] = ()
+    others_total: int = 0
+    others_heading: str = ""
 
     @property
     def first_run(self) -> bool:
@@ -101,6 +105,7 @@ def build(store: Store, settings: Settings, *, now: datetime) -> HomeView:
     # ``home_suggestions``): das haengt am Bildschirm der Leserin und nicht am
     # Werkzeug. Der Rest haengt am Verweis darunter.
     pile = triage.pending(store, settings, limit=settings.home_suggestions)
+    others = other_medium.offers(store, settings, now=now)
     return HomeView(
         status=last_run_status(store, settings.slug, now),
         offers=tuple(offers[:settings.home_offers]),
@@ -108,6 +113,9 @@ def build(store: Store, settings: Settings, *, now: datetime) -> HomeView:
         watchlist_total=len(entries),
         suggestions=pile.items,
         suggestions_total=pile.total,
+        others=tuple(others[:other_medium.ON_THE_START_PAGE]),
+        others_total=len(others),
+        others_heading=other_medium.heading(others),
     )
 
 

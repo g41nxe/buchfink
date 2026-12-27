@@ -23,7 +23,7 @@ from ..dismissals import Dismissed
 from ..dnb import OriginalTitles
 from ..http import RateLimited
 from ..matching import Candidate, Confidence, Query, Resolution, by_original_title, match
-from ..models import Attention, LinkOutcome, Medium, Observation
+from ..models import Attention, LinkOutcome, MatchReason, Medium, Observation
 from ..store import Store
 from .recording import plain_title
 
@@ -39,6 +39,10 @@ AUDIOBOOK_SEARCHES = 15
 #: Wann nach einem gefundenen Hörbuch wieder gesucht wird: vielleicht ist eine
 #: zweite Fassung dazugekommen. Blieb die Suche leer, gilt die Frist des Buchs.
 AUDIOBOOK_REFRESH_AFTER = timedelta(days=30)
+#: Wie viele Anfragen eine Bibliothek je Lauf für die Bücher bekommt, die die
+#: Leserin schon in einem Medium hat. Reihum, das am längsten nicht Gesehene
+#: zuerst: rund achtzig Bücher sind so nach wenigen Läufen durch.
+OWNED_CHECKS = 30
 #: Höchstens so viele Fassungen je Buch und Quelle; jede kostet je Lauf eine
 #: Anfrage.
 MAX_RECORDINGS = 4
@@ -136,6 +140,8 @@ class RunContext:
     only_watchlist: bool = False
     #: Wie viele Hörbuch-Suchen eine Quelle in diesem Lauf schon gestellt hat.
     audiobook_searches: dict[str, int] = field(default_factory=dict)
+    #: Buch-Id -> das andere Medium eines Buchs, das sie hat (ADR 46).
+    owned: Mapping[int, WatchlistEntry] = field(default_factory=dict)
 
     def original_title_lookup(self) -> OriginalTitles:
         return self.original_titles or OriginalTitles(self.store)
@@ -368,7 +374,7 @@ class ResolvingSource(Source):
         """
         observations = []
         for entry in watchlist:
-            if not (entry.active and self.wants(entry)):
+            if not (entry.active and self.wants(entry)) or entry.medium is Medium.AUDIOBOOK:
                 continue
             linked = self.linked_entry(entry, context)
             if linked is None:
@@ -575,7 +581,7 @@ class LibrarySource(ResolvingSource):
         found = super().watch(watchlist, context)
         seen = {observation.key for observation in found}
         for entry in watchlist:
-            if not (entry.active and self.wants(entry)):
+            if not (entry.active and self.wants(entry)) or entry.medium is Medium.BOOK:
                 continue
             for observation in self._audiobooks(entry, context):
                 if observation.key not in seen:
@@ -583,7 +589,54 @@ class LibrarySource(ResolvingSource):
                     found.append(observation)
         return found
 
-    def _audiobooks(self, entry: WatchlistEntry, context: RunContext) -> list[Observation]:
+    def watch_owned(self, context: RunContext) -> list[Observation]:
+        """Das andere Medium der Bücher, die sie hat — für „Auch als Hörbuch".
+
+        Eine Zugabe hinter allem anderen: in Portionen, und eine Drosselung
+        beendet nur sie. Was die Watchlist und das Fegen fanden, bleibt.
+        """
+        if context.only_watchlist or not context.owned:
+            return []
+        slug, ids = context.profile_slug, list(context.owned)
+        last_seen: dict[int, datetime] = {}
+        for seen in (context.store.audiobooks_by_book(slug, ids),
+                     context.store.latest_by_book(slug, ids)):
+            for book_id, observations in seen.items():
+                if context.owned[book_id].medium is not observations[0].medium:
+                    continue
+                times = [o.observed_at for o in observations
+                         if o.source == self.name and o.observed_at]
+                if times:
+                    last_seen[book_id] = max(times)
+        found: list[Observation] = []
+        spent = 0
+        for book_id in sorted(ids, key=lambda i: last_seen.get(i, datetime.min)):
+            if spent >= OWNED_CHECKS:
+                break
+            entry = context.owned[book_id]
+            context._books[entry.key] = book_id
+            try:
+                if entry.medium is Medium.AUDIOBOOK:
+                    seen_now = self._audiobooks(
+                        entry, context, empty_for=AUDIOBOOK_REFRESH_AFTER)
+                else:
+                    seen_now = ResolvingSource.watch(self, [entry], context)
+            except RateLimited:
+                print(f"{self.name}: gedrosselt — Bücher im Besitz übersprungen",
+                      file=sys.stderr)
+                break
+            except Exception as exc:  # noqa: BLE001 - eine Zugabe, nicht die Bibliothek
+                print(f"{self.name}: {entry.title}: {type(exc).__name__} — übersprungen",
+                      file=sys.stderr)
+                continue
+            spent += len(seen_now)
+            found += [dataclasses.replace(o, match_reason=MatchReason.OWNED) for o in seen_now]
+        return found
+
+    def _audiobooks(
+        self, entry: WatchlistEntry, context: RunContext,
+        *, empty_for: timedelta = RESOLUTION_RETRY_AFTER,
+    ) -> list[Observation]:
         """Der Stand der bekannten Hörbücher; gesucht wird nur, was fällig ist.
 
         Ein Hörbuch ist eine Zugabe: scheitert eine Seite, kostet es dieses
@@ -592,7 +645,7 @@ class LibrarySource(ResolvingSource):
         book_id = context.book_for(entry)
         known = context.store.audiobook_links(book_id, self.name)
         urls = known.urls if known else ()
-        patience = AUDIOBOOK_REFRESH_AFTER if urls else RESOLUTION_RETRY_AFTER
+        patience = AUDIOBOOK_REFRESH_AFTER if urls else empty_for
         spent = context.audiobook_searches.get(self.name, 0)
         due = known is None or context.now - known.searched_at >= patience
         try:
@@ -636,9 +689,11 @@ class LibrarySource(ResolvingSource):
     def collect(
         self, settings: Settings, watchlist: Sequence[WatchlistEntry], context: RunContext
     ) -> list[Observation]:
-        return sweep_interests(
+        found = sweep_interests(
             self, settings, context, self.watch(watchlist, context), isolate=True
         )
+        known = {observation.key for observation in found}
+        return found + [o for o in self.watch_owned(context) if o.key not in known]
 
 
 class ShopSource(ResolvingSource):

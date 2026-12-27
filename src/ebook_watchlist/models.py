@@ -38,6 +38,9 @@ class MatchReason(StrEnum):
     WATCHLIST = "watchlist"
     PROFILE_AUTHOR = "profile_author"
     GENRE_CATEGORY = "genre_category"
+    #: Das andere Medium eines Buchs, das sie hat (ADR 46): nachgesehen für
+    #: „Auch als Hörbuch", nie gemeldet und kein Fund.
+    OWNED = "owned"
 
 
 class LinkOutcome(StrEnum):

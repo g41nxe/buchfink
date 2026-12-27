@@ -33,6 +33,7 @@ from .relations import (
     RelationKind,
     check_details,
     media_of,
+    other_medium_of,
 )
 from .seed import SeedReport, sow
 from .store import Store
@@ -74,6 +75,8 @@ def export(store: Store, settings: Settings) -> dict:
             entry = {"title": book.title, "author": book.author}
             if (media := media_of(relation)) != (Medium.BOOK,):
                 entry["media"] = [str(m) for m in media]
+            if (other := other_medium_of(relation)) and other[1]:
+                entry["other"] = other[1]
             owned.append(entry)
     return {
         "settings": {
@@ -119,6 +122,14 @@ def _media(row: dict) -> tuple[str, ...]:
     return tuple(media)
 
 
+def _other(row: dict) -> str | None:
+    try:
+        check_details("owned", {"other": row.get("other")})
+    except ConfigurationError as exc:
+        raise ImportError_(f"owned: {row['title']}: {exc}") from exc
+    return row.get("other")
+
+
 def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> SeedReport:
     """Eine exportierte Datei einspielen.
 
@@ -129,7 +140,8 @@ def import_(store: Store, settings: Settings, data: dict, *, now: datetime) -> S
         raise ImportError_("Ein Export ist eine Zuordnung mit settings, watchlist, …")
     # Vor dem ersten Speichern gelesen: ein Fehler hier ändert nichts.
     owned = [
-        OwnedBook(title=str(row["title"]), author=row.get("author"), media=_media(row))
+        OwnedBook(title=str(row["title"]), author=row.get("author"), media=_media(row),
+                  other=_other(row))
         for row in data.get("owned") or [] if isinstance(row, dict) and row.get("title")
     ]
     watchlist = _watchlist(data.get("watchlist"))

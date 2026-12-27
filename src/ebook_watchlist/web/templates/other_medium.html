@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} — Buchfink{% endblock %}
+
+{# Alle Angebote im anderen Medium (ADR 46); die Startseite zeigt die ersten. #}
+{% block content %}
+{% with back="/owned/other" %}{% include "_other_undo.html" %}{% endwith %}
+<header class="mb-6">
+  <h1 class="font-serif text-3xl font-semibold text-ink">{{ heading }}</h1>
+  <p class="mt-1 max-w-prose text-sm text-soft">Bücher, die du schon hast und die du im anderen
+    Medium gerade ausleihen kannst. Was du hier sagst, gilt nur dafür — dein Buch bleibt, wie es
+    ist.</p>
+</header>
+{% if offers %}
+<ul class="divide-y divide-hair">
+  {% for offer in offers %}
+  {% with back="/owned/other" %}{% include "_other_medium_row.html" %}{% endwith %}
+  {% endfor %}
+</ul>
+{% else %}
+<p class="py-2 text-sm italic text-soft">Gerade ist nichts davon frei.</p>
+{% endif %}
+{% endblock %}

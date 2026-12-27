@@ -225,6 +225,17 @@
   {% endfor %}
 </div>
 
+{% if page.other_answer %}
+{# Der Weg zurück, wenn das Band über der Liste längst weg ist (ADR 46). #}
+<form method="post" action="/owned/{{ page.book_id }}/other"
+      class="mt-4 flex flex-wrap items-center gap-2 text-xs text-soft">
+  <input type="hidden" name="kind" value="removed">
+  <input type="hidden" name="back" value="/book/{{ page.book_id }}">
+  <span>{{ page.other_answer }}</span>
+  <button type="submit" class="tap text-accent underline underline-offset-2">zurücknehmen</button>
+</form>
+{% endif %}
+
 {% if page.watching %}
 {# An welcher Art Quelle geprueft wird. Stand bis Ticket 48 im
    Drei-Punkte-Menue der Watchlist-Zeile — dort war es der einzige Eintrag,

@@ -1321,6 +1321,7 @@ def _run(
             store, Dnb(client=client), budget=settings.dnb_budget, now=started_at
         ),
         only_watchlist=only_watchlist,
+        owned=load_configuration(store, settings).owned,
     )
     observations, failures = _collect(sources, settings, watchlist, context)
     # Die Seitenzahl von der Detailseite gilt weiter, auch wenn die Trefferliste
