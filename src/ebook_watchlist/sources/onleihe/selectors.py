@@ -67,6 +67,10 @@ CARD_AVAILABILITY_LABEL = '[test-id="cardLabelAvailability"]'
 EXEMPLAR_COUNT = ".exemplar-count"
 AVAILABILITY_COUNT = ".availability-count"
 RESERVATION_COUNT = ".reservation-count"
+#: Ein Titel, den die Bibliothek nicht mehr führt: keine 404, sondern eine Seite
+#: ohne Titel, auf der nur dieser Satz steht (27.12.2026).
+DETAIL_NOTICE = '[role="alert"]'
+GONE_MARKER = "Medium ist nicht verfügbar"
 DETAIL_TITLE = '[test-id="cardTitle"]'
 DETAIL_SUBTITLE = "h4.headline.subtitle"
 #: Das Titelbild. Die Onleihe liefert eins — die abgelegten Beispielseiten

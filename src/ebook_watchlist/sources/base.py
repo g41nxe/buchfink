@@ -21,7 +21,7 @@ from ..config import Settings, WatchlistEntry
 from ..diff import seed_scope
 from ..dismissals import Dismissed
 from ..dnb import OriginalTitles
-from ..http import RateLimited
+from ..http import NotFound, RateLimited
 from ..matching import Candidate, Confidence, Query, Resolution, by_original_title, match
 from ..models import Attention, LinkOutcome, MatchReason, Medium, Observation
 from ..store import Store
@@ -264,6 +264,25 @@ class RunContext:
             reason=reason,
         )
 
+    def forget(self, source: str, entry: WatchlistEntry) -> None:
+        """Der Titel hat den Katalog verlassen: die alte Adresse gilt nicht mehr.
+
+        Nach der Frist wird neu gesucht — vielleicht kommt er unter einer
+        anderen Nummer wieder. Die alte Nummer bleibt stehen: an ihr hängt, dass
+        über diesen Fund schon entschieden ist.
+        """
+        book_id = self.book_for(entry)
+        row = self.store.get_book_source(book_id, source)
+        self.store.put_book_source(
+            book_id,
+            source,
+            outcome=str(LinkOutcome.NOT_FOUND),
+            url=None,
+            source_item_id=row.source_item_id if row else None,
+            resolved_at=self.now,
+            reason="left the catalogue",
+        )
+
     def needs_attention(self, source: str, entry: WatchlistEntry, resolution: Resolution) -> None:
         # Nach dem anderen Medium eines Buchs, das sie hat, wird still gesucht:
         # es steht auf keiner Liste, auf der sie antworten könnte (ADR 46).
@@ -346,6 +365,14 @@ class ResolvingSource(Source):
     the "needs attention" reporting are the same everywhere and live here.
     """
 
+    def check(self, entry: WatchlistEntry) -> Observation | None:
+        """Der Stand eines Titels, dessen Adresse bekannt ist.
+
+        ``NotFound`` heißt: er hat den Katalog verlassen. ``None``: diesmal ist
+        nichts zu sagen, die Adresse gilt weiter.
+        """
+        raise NotImplementedError
+
     def resolve(self, entry: WatchlistEntry) -> Resolution | None:
         """Search for ``entry``. ``None`` means a genuine "not in this catalogue"."""
         return None
@@ -385,7 +412,14 @@ class ResolvingSource(Source):
             linked = self.linked_entry(entry, context)
             if linked is None:
                 continue
-            observation = self.check(linked)
+            try:
+                observation = self.check(linked)
+            except NotFound:
+                # Eine Nachricht über diesen einen Titel, keine kaputte Quelle.
+                # Eine von Hand gesetzte Adresse vergisst nur, wer sie setzte.
+                if not entry.resolved_links.get(self.name):
+                    context.forget(self.name, entry)
+                continue
             if observation is not None:
                 book_id = context.book_for(entry)
                 if observation.medium is Medium.AUDIOBOOK:
@@ -694,11 +728,17 @@ class LibrarySource(ResolvingSource):
                 # Was sie selbst als Fund entschieden hat, bleibt dabei.
                 urls = tuple(dict.fromkeys((*searched, *urls)))[:MAX_RECORDINGS]
                 context.store.put_audiobooks(book_id, self.name, urls, context.now)
-            found = [
-                self.check(dataclasses.replace(
-                    entry, resolved_links={**entry.resolved_links, self.name: url}))
-                for url in urls
-            ]
+            found, gone = [], set()
+            for url in urls:
+                try:
+                    found.append(self.check(dataclasses.replace(
+                        entry, resolved_links={**entry.resolved_links, self.name: url})))
+                except NotFound:
+                    gone.add(url)
+            if gone and (known := context.store.audiobook_links(book_id, self.name)):
+                context.store.put_audiobooks(
+                    book_id, self.name, [u for u in known.urls if u not in gone],
+                    known.searched_at)
         except RateLimited:
             raise
         except Exception as exc:  # noqa: BLE001 - eine Zugabe, nicht die Bibliothek

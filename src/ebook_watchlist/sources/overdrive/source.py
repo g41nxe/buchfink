@@ -21,7 +21,7 @@ import sys
 from urllib.parse import urljoin
 
 from ...config import WatchlistEntry
-from ...http import HttpClient, NotFound, RateLimited
+from ...http import HttpClient, RateLimited
 from ...matching import Candidate, Confidence, Query, Resolution, author_matches, match
 from ...models import MatchReason, Observation
 from ..base import LibrarySource, SourceStructureError, is_audiobook_of
@@ -168,13 +168,7 @@ class OverdriveSource(LibrarySource):
             return None
 
         item_id = require_title_id(link)
-        try:
-            text = self.client.get(self._url(sel.TITLE_PATH, title_id=item_id))
-        except NotFound:
-            # Der Titel hat den Katalog verlassen. Das ist eine Nachricht ueber
-            # diesen einen Eintrag, keine kaputte Quelle — die uebrigen werden
-            # weiter geprueft.
-            return None
+        text = self.client.get(self._url(sel.TITLE_PATH, title_id=item_id))
         detail = parse.parse_title(parse.payload(text))
 
         return Observation(

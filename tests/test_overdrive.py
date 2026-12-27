@@ -384,7 +384,9 @@ def test_a_vanished_title_skips_that_entry_instead_of_failing_the_source() -> No
         title="Dark Matter", resolved_links={"overdrive": "https://voebb.overdrive.com/media/1"}
     )
 
-    assert overdrive.check(entry) is None
+    # Gefangen wird es in `watch` (test_left_the_catalogue.py).
+    with pytest.raises(NotFound):
+        overdrive.check(entry)
 
 
 def test_the_title_id_comes_out_of_the_reader_facing_url() -> None:

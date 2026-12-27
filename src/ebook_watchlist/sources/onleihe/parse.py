@@ -13,6 +13,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup, Tag
 
+from ...http import NotFound
 from ...matching.normalize import volume_of
 from ...models import Availability, MatchReason, Medium, Observation, Recording
 from ..base import SourceStructureError
@@ -106,9 +107,18 @@ def _isbn(page: BeautifulSoup) -> str | None:
 
 
 def parse_detail(html: str) -> Detail:
-    """Read the *Exemplarinformationen* block — the reliable availability signal."""
+    """Read the *Exemplarinformationen* block — the reliable availability signal.
+
+    ``NotFound``, wenn der Titel den Katalog verlassen hat: die Onleihe sagt das
+    auf einer gewöhnlichen Seite statt mit einer 404.
+    """
     page = soup(html)
 
+    if page.select_one(sel.EXEMPLAR_COUNT) is None and any(
+        sel.GONE_MARKER in notice.get_text(" ", strip=True)
+        for notice in page.select(sel.DETAIL_NOTICE)
+    ):
+        raise NotFound(f"Onleihe: {sel.GONE_MARKER}")
     copies = _leading_int(page.select_one(sel.EXEMPLAR_COUNT), "Exemplare")
     available = _leading_int(page.select_one(sel.AVAILABILITY_COUNT), "Verfügbar")
     # A title with no queue can omit the block entirely, so this one is optional.

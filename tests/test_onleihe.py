@@ -255,7 +255,10 @@ def test_a_vanished_title_skips_that_entry_instead_of_failing_the_source() -> No
         title="Aus dem Bestand entfernt",
         resolved_links={"onleihe": "mediaInfo,0-0-999-200-0-0-0-0-0-0-0.html"},
     )
-    assert source.check(entry) is None
+    # Gefangen wird es in `watch`, für alle Quellen gleich
+    # (test_left_the_catalogue.py).
+    with pytest.raises(NotFound):
+        source.check(entry)
 
 
 def test_an_unkeyable_link_raises_rather_than_inventing_an_identity() -> None:

@@ -270,9 +270,6 @@ class BeamSource(ShopSource):
         url = parse.canonical_url(link, self.base)
         try:
             detail = parse.parse_detail(self.client.get(url))
-        except NotFound:
-            # Delisted. One title going away must not blind the rest.
-            return None
         except SourceStructureError as exc:
             # Ausgelistete Titel leitet beam oft um, statt 404 zu sagen; die
             # Seite dahinter hat keinen Produktblock. Am 20.11.2026 brach

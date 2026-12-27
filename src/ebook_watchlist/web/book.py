@@ -41,7 +41,7 @@ from ..judging.ratings import (
     book_subject,
     subject_of,
 )
-from ..models import Availability, MatchReason, Medium
+from ..models import Availability, LinkOutcome, MatchReason, Medium
 from ..reasons import is_library_list, medium_label, short_why, why_shown
 from ..relations import (
     RELATION_KINDS,
@@ -816,7 +816,12 @@ def build(store: Store, settings: Settings, book_id: int) -> Page | None:
         note=_details(known[str(RelationKind.WATCHING)]).get("note")
         if str(RelationKind.WATCHING) in known
         else None,
-        latest=_latest_per_source(history),
+        # Wer den Titel nicht mehr führt, sagt auch nichts mehr über ihn.
+        latest=tuple(
+            sighting for sighting in _latest_per_source(history)
+            if sighting.name not in {
+                state.name for state in sources if state.outcome == LinkOutcome.NOT_FOUND}
+        ),
         audiobooks=audiobook_offers(
             store.audiobooks_by_book(settings.slug, [book_id]).get(book_id, ()), settings),
         owned_media=media_of(known[str(RelationKind.OWNED)])

@@ -650,6 +650,10 @@ def entries(
             if only.get(book.id) is not Medium.AUDIOBOOK
         )
         subjects = _portrait_subjects(book, latest.get(book.id, ()))
+        # Was eine Quelle zuletzt sagte, gilt nicht mehr, wenn sie den Titel
+        # nicht mehr führt: „verliehen" hieße sonst, er sei noch da.
+        dropped = {state.name for state in states if state.outcome == LinkOutcome.NOT_FOUND}
+        current = tuple(o for o in latest.get(book.id, ()) if o.source not in dropped)
         verdict = (judge.verdict_among(portraits, subjects, book.isbn)
                    if judge is not None else None)
         described = any(subject in portraits for subject in subjects)
@@ -665,7 +669,7 @@ def entries(
                 cover_file=book.cover_file,
                 added_at=relation.created_at,
                 sources=states,
-                latest=tuple(latest.get(book.id, ())),
+                latest=current,
                 known_missing=details.get("known_missing"),
                 other_languages=tuple(
                     (state.display, language_name(state.language))
@@ -687,7 +691,7 @@ def entries(
                     next(
                         (
                             o.price_cents
-                            for o in latest.get(book.id, ())
+                            for o in current
                             if o.price_cents is not None
                         ),
                         None,

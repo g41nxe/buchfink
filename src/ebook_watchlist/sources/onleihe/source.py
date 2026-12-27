@@ -155,12 +155,7 @@ class OnleiheSource(LibrarySource):
             return None
 
         url = urljoin(self.base, link)
-        try:
-            html = self.client.get(url)
-        except NotFound:
-            # The title left the catalogue. That is news about one entry, not a
-            # broken Source — the other entries must still be checked.
-            return None
+        html = self.client.get(url)
         try:
             detail = parse.parse_detail(html)
         except SourceStructureError as exc:
