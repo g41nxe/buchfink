@@ -750,6 +750,18 @@ def _an_observation_knows_its_volume(connection: Connection) -> None:
         add_column(connection, "observation", "series_index", "TEXT")
 
 
+def _the_journal_gets_its_missing_indexes(connection: Connection) -> None:
+    """``isbn`` und ``book_id`` sind im Modell längst indiziert, aber beide
+    Spalten kamen per ``ADD COLUMN`` in gewachsene Datenbanken, und dabei
+    entsteht kein Index. Jede Frage danach las die ganze Tabelle (27.12.2026)."""
+    if _has_table(connection, "observation"):
+        for column in ("isbn", "book_id", "url"):
+            if column in _columns(connection, "observation"):
+                connection.exec_driver_sql(
+                    f"CREATE INDEX IF NOT EXISTS ix_observation_{column} "
+                    f"ON observation ({column})")
+
+
 def _a_series_knows_its_wikidata_item(connection: Connection) -> None:
     """Die Reihe merkt sich ihre Q-Nummer bei Wikidata — daher kommt ihre
     Bandliste (ADR 45). Die Tabelle ``wikidata_record`` legt ``create_all`` an."""
@@ -903,6 +915,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     _a_series_knows_its_wikidata_item,
     _an_observation_knows_its_medium,
     _an_observation_knows_its_volume,
+    _the_journal_gets_its_missing_indexes,
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)

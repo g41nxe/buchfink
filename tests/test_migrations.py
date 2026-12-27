@@ -9,7 +9,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, inspect
 
-from ebook_watchlist.migrations import SCHEMA_VERSION, SchemaTooNew, add_column, migrate
+from ebook_watchlist.migrations import (
+    MIGRATIONS,
+    SCHEMA_VERSION,
+    SchemaTooNew,
+    _an_observation_knows_its_volume,
+    add_column,
+    migrate,
+)
 from ebook_watchlist.store import Base, Store
 
 
@@ -533,7 +540,8 @@ def test_an_observation_learns_its_volume(tmp_path: Path) -> None:
     Store(path)
     with sqlite3.connect(path) as connection:
         connection.execute("ALTER TABLE observation DROP COLUMN series_index")
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION - 1}")
+        before = MIGRATIONS.index(_an_observation_knows_its_volume)
+        connection.execute(f"PRAGMA user_version = {before}")
 
     Store(path)
 

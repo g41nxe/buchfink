@@ -116,6 +116,8 @@ class ObservationRow(Base):
     # Serves the max-id-per-item lookup that every diff starts with.
     __table_args__ = (
         Index("ix_observation_item", "profile_slug", "source", "source_item_id", "id"),
+        # Hörbücher finden ihre Beobachtungen über die Adresse (27.12.2026).
+        Index("ix_observation_url", "url"),
     )
 
 

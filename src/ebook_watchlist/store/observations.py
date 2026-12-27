@@ -251,6 +251,13 @@ class ObservationsMixin(StoreCore):
         waechst langsam (410 in drei Monaten) und die Abfrage kostet bei 400
         Zeilen 7 ms; wer sie doch einmal deckeln will, sagt es beim Aufruf.
         """
+        return list(self.once_per_journal(
+            ("discoveries", profile_slug, limit),
+            lambda: self._latest_discoveries(profile_slug, limit)))
+
+    def _latest_discoveries(
+        self, profile_slug: str, limit: int | None = None
+    ) -> list[Observation]:
         latest_ids = (
             select(func.max(ObservationRow.id))
             .where(
@@ -282,6 +289,11 @@ class ObservationsMixin(StoreCore):
         Nur diese eine Quelle: Preise zweier Shops zu addieren waere eine Summe,
         die niemand bezahlen kann.
         """
+        return self.once_per_journal(
+            ("prices_by_title", profile_slug, source),
+            lambda: self._latest_prices_by_title(profile_slug, source))
+
+    def _latest_prices_by_title(self, profile_slug: str, source: str) -> dict[str, int]:
         latest_ids = (
             select(func.max(ObservationRow.id))
             .where(

@@ -390,6 +390,10 @@ class CatalogMixin(ObservationsMixin):
         Autor:in ihn irgendwo einzeln hat (ADR 24, 38). Die jüngste Sichtung
         gewinnt, damit eine gewechselte ISBN nicht an der alten hängt.
         """
+        return self.once_per_journal(
+            ("title_index", profile_slug), lambda: self._title_index(profile_slug))
+
+    def _title_index(self, profile_slug: str) -> dict[tuple[str, str], str]:
         stmt = (
             select(ObservationRow.isbn, ObservationRow.title, ObservationRow.author)
             .where(ObservationRow.profile_slug == profile_slug,
@@ -803,6 +807,10 @@ class CatalogMixin(ObservationsMixin):
         der Stapelseite, und wachsend, denn Beobachtungen werden nie geloescht
         (ADR 5). Mit beidem sind es 150 Zeilen und 45 ms.
         """
+        return self.once_per_journal(
+            ("blurbs", tuple(needles)), lambda: self._authors_and_blurbs(needles))
+
+    def _authors_and_blurbs(self, needles: Sequence[str]) -> list[tuple[str, str]]:
         with self.session() as session:
             stmt = select(ObservationRow.author, ObservationRow.blurb).where(
                 ObservationRow.author.is_not(None),
@@ -825,6 +833,11 @@ class CatalogMixin(ObservationsMixin):
         Der Gegenstueck zu :meth:`latest_prices_by_title`, nur exakt: wo die
         DNB die enthaltenen Baende als ISBN nennt, gibt es nichts zu raten.
         """
+        return self.once_per_journal(
+            ("prices_by_isbn", profile_slug, source),
+            lambda: self._prices_by_isbn(profile_slug, source))
+
+    def _prices_by_isbn(self, profile_slug: str, source: str) -> dict[str, int]:
         latest_ids = (
             select(func.max(ObservationRow.id))
             .where(
