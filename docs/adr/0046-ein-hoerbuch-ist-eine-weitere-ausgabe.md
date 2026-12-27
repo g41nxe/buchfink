@@ -92,7 +92,8 @@ Watchlist noch zum Stapel.
   sich, in welchem Medium sie es hat, verfällt die Antwort.
 - Auch *Ausschließen* nimmt ein Buch heraus, nicht nur *Doof*.
 - „Ausleihbar“ gilt drei Tage. Geprüft wird reihum, das am längsten nicht
-  Gesehene zuerst, höchstens 30 Anfragen je Bibliothek und Lauf. Eine
+  Gesehene zuerst, höchstens 30 Anfragen je Bibliothek und Lauf. Die 15 neuen
+  Suchen darin sind ein eigenes Kontingent neben dem der Watchlist. Eine
   Drosselung beendet nur diesen Teil.
 - Es ist keine Nachricht: der Tagesbericht meldet es erst, wenn sie das andere
   Medium beobachtet.

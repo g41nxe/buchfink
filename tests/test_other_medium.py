@@ -370,6 +370,25 @@ def test_an_unsure_match_asks_nobody(db: Store) -> None:
     assert [a.entry_title for a in asked.attention] == ["Koma"]
 
 
+def test_the_watchlist_does_not_use_up_their_searches(
+    db: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lauf 429: die Watchlist war noch nicht durch und nahm alle fünfzehn
+    Suchen, für die Bücher im Besitz blieb keine."""
+    monkeypatch.setattr(base, "AUDIOBOOK_SEARCHES", 2)
+    library = Library()
+    book = db.find_or_create_book(isbn=None, title="Besitz", author="Wer", now=NOW)
+    context = RunContext(profile_slug=slug(), store=db, now=NOW, owned={
+        book.id: WatchlistEntry(title="Besitz", author="Wer", medium=AUDIO)})
+    entries = [WatchlistEntry(title=f"Liste {n}", author="Wer", medium=AUDIO) for n in range(4)]
+
+    library.watch(entries, context)
+    found = library.watch_owned(context)
+
+    assert library.searched == ["Liste 0", "Liste 1", "Besitz"]
+    assert [o.title for o in found] == ["Besitz"]
+
+
 def test_the_narrow_run_leaves_them_alone(db: Store) -> None:
     library = Library()
 

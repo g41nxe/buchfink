@@ -138,7 +138,9 @@ class RunContext:
     #: damit ein spaeterer vollstaendiger Lauf sich verhaelt, als waere dieser
     #: nie gelaufen.
     only_watchlist: bool = False
-    #: Wie viele Hörbuch-Suchen eine Quelle in diesem Lauf schon gestellt hat.
+    #: Wie viele Hörbuch-Suchen eine Quelle in diesem Lauf schon gestellt hat —
+    #: für die Watchlist und für die Bücher im Besitz getrennt gezählt: die
+    #: Watchlist kommt zuerst und nähme sonst alle (Lauf 429, 27.12.2026).
     audiobook_searches: dict[str, int] = field(default_factory=dict)
     #: Buch-Id -> das andere Medium eines Buchs, das sie hat (ADR 46).
     owned: Mapping[int, WatchlistEntry] = field(default_factory=dict)
@@ -629,7 +631,8 @@ class LibrarySource(ResolvingSource):
             try:
                 if entry.medium is Medium.AUDIOBOOK:
                     seen_now = self._audiobooks(
-                        entry, context, empty_for=AUDIOBOOK_REFRESH_AFTER)
+                        entry, context, empty_for=AUDIOBOOK_REFRESH_AFTER,
+                        budget=self._owned_budget)
                 else:
                     seen_now = ResolvingSource.watch(self, [entry], context)
             except RateLimited:
@@ -646,6 +649,10 @@ class LibrarySource(ResolvingSource):
             spent += max(self._recordings_of(book_id, context) - known_before, 0)
         return found
 
+    @property
+    def _owned_budget(self) -> str:
+        return f"{self.name}:owned"
+
     def _recordings_of(self, book_id: int, context: RunContext) -> int:
         links = context.store.audiobook_links(book_id, self.name)
         return len(links.urls) if links else 0
@@ -659,12 +666,12 @@ class LibrarySource(ResolvingSource):
             return 0 if url is None and still_valid else 1
         known = context.store.audiobook_links(book_id, self.name)
         due = known is None or context.now - known.searched_at >= AUDIOBOOK_REFRESH_AFTER
-        may_search = context.audiobook_searches.get(self.name, 0) < AUDIOBOOK_SEARCHES
+        may_search = context.audiobook_searches.get(self._owned_budget, 0) < AUDIOBOOK_SEARCHES
         return (len(known.urls) if known else 0) + (due and may_search)
 
     def _audiobooks(
         self, entry: WatchlistEntry, context: RunContext,
-        *, empty_for: timedelta = RESOLUTION_RETRY_AFTER,
+        *, empty_for: timedelta = RESOLUTION_RETRY_AFTER, budget: str | None = None,
     ) -> list[Observation]:
         """Der Stand der bekannten Hörbücher; gesucht wird nur, was fällig ist.
 
@@ -675,14 +682,15 @@ class LibrarySource(ResolvingSource):
         known = context.store.audiobook_links(book_id, self.name)
         urls = known.urls if known else ()
         patience = AUDIOBOOK_REFRESH_AFTER if urls else empty_for
-        spent = context.audiobook_searches.get(self.name, 0)
+        budget = budget or self.name
+        spent = context.audiobook_searches.get(budget, 0)
         due = known is None or context.now - known.searched_at >= patience
         try:
             if due and spent < AUDIOBOOK_SEARCHES:
                 searched = self.find_audiobooks(entry)
                 if searched is None:
                     return []
-                context.audiobook_searches[self.name] = spent + 1
+                context.audiobook_searches[budget] = spent + 1
                 # Was sie selbst als Fund entschieden hat, bleibt dabei.
                 urls = tuple(dict.fromkeys((*searched, *urls)))[:MAX_RECORDINGS]
                 context.store.put_audiobooks(book_id, self.name, urls, context.now)
